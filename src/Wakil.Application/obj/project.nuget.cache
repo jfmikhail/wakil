@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "gso1IxNOejw=",
+  "success": true,
+  "projectFilePath": "/home/sandbox/wakil/src/Wakil.Application/Wakil.Application.csproj",
+  "expectedPackageFiles": [
+    "/home/sandbox/.nuget/packages/mediatr/12.4.1/mediatr.12.4.1.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/mediatr.contracts/2.0.1/mediatr.contracts.2.0.1.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.dependencyinjection.abstractions/8.0.0/microsoft.extensions.dependencyinjection.abstractions.8.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}

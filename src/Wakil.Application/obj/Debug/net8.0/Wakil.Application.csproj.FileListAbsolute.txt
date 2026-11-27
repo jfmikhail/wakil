@@ -1,0 +1,15 @@
+/home/sandbox/wakil/src/Wakil.Application/bin/Debug/net8.0/Wakil.Application.deps.json
+/home/sandbox/wakil/src/Wakil.Application/bin/Debug/net8.0/Wakil.Application.dll
+/home/sandbox/wakil/src/Wakil.Application/bin/Debug/net8.0/Wakil.Application.pdb
+/home/sandbox/wakil/src/Wakil.Application/bin/Debug/net8.0/Wakil.Domain.dll
+/home/sandbox/wakil/src/Wakil.Application/bin/Debug/net8.0/Wakil.Domain.pdb
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Application.csproj.AssemblyReference.cache
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Application.GeneratedMSBuildEditorConfig.editorconfig
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Application.AssemblyInfoInputs.cache
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Application.AssemblyInfo.cs
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Application.csproj.CoreCompileInputs.cache
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Ap.46A6800D.Up2Date
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Application.dll
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/refint/Wakil.Application.dll
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/Wakil.Application.pdb
+/home/sandbox/wakil/src/Wakil.Application/obj/Debug/net8.0/ref/Wakil.Application.dll

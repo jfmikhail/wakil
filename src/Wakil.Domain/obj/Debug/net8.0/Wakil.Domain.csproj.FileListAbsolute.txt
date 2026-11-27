@@ -1,0 +1,11 @@
+/home/sandbox/wakil/src/Wakil.Domain/bin/Debug/net8.0/Wakil.Domain.deps.json
+/home/sandbox/wakil/src/Wakil.Domain/bin/Debug/net8.0/Wakil.Domain.dll
+/home/sandbox/wakil/src/Wakil.Domain/bin/Debug/net8.0/Wakil.Domain.pdb
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/Wakil.Domain.GeneratedMSBuildEditorConfig.editorconfig
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/Wakil.Domain.AssemblyInfoInputs.cache
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/Wakil.Domain.AssemblyInfo.cs
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/Wakil.Domain.csproj.CoreCompileInputs.cache
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/Wakil.Domain.dll
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/refint/Wakil.Domain.dll
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/Wakil.Domain.pdb
+/home/sandbox/wakil/src/Wakil.Domain/obj/Debug/net8.0/ref/Wakil.Domain.dll

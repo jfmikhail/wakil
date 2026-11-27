@@ -1,0 +1,45 @@
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  constructor(private http: HttpClient) {}
+
+  register(businessName: string, type: string, email: string, password: string) {
+    return firstValueFrom(this.http.post<any>('/api/auth/register', { businessName, type, email, password }));
+  }
+  login(email: string, password: string) {
+    return firstValueFrom(this.http.post<any>('/api/auth/login', { email, password }));
+  }
+  logout() { return firstValueFrom(this.http.post('/api/auth/logout', {})); }
+  me() { return firstValueFrom(this.http.get<any>('/api/me')); }
+
+  listFiles() { return firstValueFrom(this.http.get<any[]>('/api/files')); }
+  uploadFile(file: File) {
+    const fd = new FormData();
+    fd.append('file', file);
+    return firstValueFrom(this.http.post<any>('/api/files', fd));
+  }
+  deleteFile(id: string) { return firstValueFrom(this.http.delete(`/api/files/${id}`)); }
+
+  listSlots() { return firstValueFrom(this.http.get<any[]>('/api/slots')); }
+  addSlot(startsAt: string, label: string) {
+    return firstValueFrom(this.http.post<any>('/api/slots', { startsAt, label }));
+  }
+  deleteSlot(id: string) { return firstValueFrom(this.http.delete(`/api/slots/${id}`)); }
+
+  listConversations() { return firstValueFrom(this.http.get<any[]>('/api/conversations')); }
+  getMessages(id: string) { return firstValueFrom(this.http.get<any[]>(`/api/conversations/${id}/messages`)); }
+  listBookings() { return firstValueFrom(this.http.get<any[]>('/api/bookings')); }
+
+  getSettings() { return firstValueFrom(this.http.get<any>('/api/settings')); }
+  saveSettings(geminiKey: string, welcomeMessage: string) {
+    return firstValueFrom(this.http.put('/api/settings', { geminiKey, welcomeMessage }));
+  }
+
+  getPublicBusiness(slug: string) { return firstValueFrom(this.http.get<any>(`/api/public/${slug}`)); }
+  sendChat(slug: string, conversationId: string | null, text: string) {
+    return firstValueFrom(this.http.post<any>(`/api/public/${slug}/chat`, { conversationId, text }));
+  }
+}

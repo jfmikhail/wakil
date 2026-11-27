@@ -1,0 +1,17 @@
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.Infrastructure.csproj.AssemblyReference.cache
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.Infrastructure.AssemblyInfoInputs.cache
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.Infrastructure.AssemblyInfo.cs
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.Infrastructure.csproj.CoreCompileInputs.cache
+/home/sandbox/wakil/src/Wakil.Infrastructure/bin/Debug/net8.0/Wakil.Infrastructure.deps.json
+/home/sandbox/wakil/src/Wakil.Infrastructure/bin/Debug/net8.0/Wakil.Infrastructure.dll
+/home/sandbox/wakil/src/Wakil.Infrastructure/bin/Debug/net8.0/Wakil.Infrastructure.pdb
+/home/sandbox/wakil/src/Wakil.Infrastructure/bin/Debug/net8.0/Wakil.Application.dll
+/home/sandbox/wakil/src/Wakil.Infrastructure/bin/Debug/net8.0/Wakil.Domain.dll
+/home/sandbox/wakil/src/Wakil.Infrastructure/bin/Debug/net8.0/Wakil.Application.pdb
+/home/sandbox/wakil/src/Wakil.Infrastructure/bin/Debug/net8.0/Wakil.Domain.pdb
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.In.2422F32C.Up2Date
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.Infrastructure.dll
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/refint/Wakil.Infrastructure.dll
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/Wakil.Infrastructure.pdb
+/home/sandbox/wakil/src/Wakil.Infrastructure/obj/Debug/net8.0/ref/Wakil.Infrastructure.dll
