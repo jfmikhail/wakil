@@ -2,7 +2,7 @@
 FROM node:22-alpine AS client
 WORKDIR /client
 COPY client/package*.json ./
-RUN npm ci
+RUN npm install --no-audit --no-fund
 COPY client/ ./
 RUN npx ng build --configuration production
 
