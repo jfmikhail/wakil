@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "xOIt2i0NPi8=",
+  "dgSpecHash": "CEPjowrkywU=",
   "success": true,
   "projectFilePath": "/home/sandbox/wakil/src/Wakil.Api/Wakil.Api.csproj",
   "expectedPackageFiles": [
@@ -13,34 +13,105 @@
     "/home/sandbox/.nuget/packages/microsoft.entityframeworkcore.relational/8.0.11/microsoft.entityframeworkcore.relational.8.0.11.nupkg.sha512",
     "/home/sandbox/.nuget/packages/microsoft.entityframeworkcore.sqlite/8.0.11/microsoft.entityframeworkcore.sqlite.8.0.11.nupkg.sha512",
     "/home/sandbox/.nuget/packages/microsoft.entityframeworkcore.sqlite.core/8.0.11/microsoft.entityframeworkcore.sqlite.core.8.0.11.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.ambientmetadata.application/9.10.0/microsoft.extensions.ambientmetadata.application.9.10.0.nupkg.sha512",
     "/home/sandbox/.nuget/packages/microsoft.extensions.caching.abstractions/8.0.0/microsoft.extensions.caching.abstractions.8.0.0.nupkg.sha512",
     "/home/sandbox/.nuget/packages/microsoft.extensions.caching.memory/8.0.1/microsoft.extensions.caching.memory.8.0.1.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.configuration/8.0.0/microsoft.extensions.configuration.8.0.0.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.configuration.abstractions/8.0.0/microsoft.extensions.configuration.abstractions.8.0.0.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.configuration.binder/8.0.0/microsoft.extensions.configuration.binder.8.0.0.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.dependencyinjection/8.0.1/microsoft.extensions.dependencyinjection.8.0.1.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.dependencyinjection.abstractions/8.0.2/microsoft.extensions.dependencyinjection.abstractions.8.0.2.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.compliance.abstractions/9.10.0/microsoft.extensions.compliance.abstractions.9.10.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.configuration/9.0.0/microsoft.extensions.configuration.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.configuration.abstractions/9.0.0/microsoft.extensions.configuration.abstractions.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.configuration.binder/9.0.0/microsoft.extensions.configuration.binder.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.dependencyinjection/9.0.0/microsoft.extensions.dependencyinjection.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.dependencyinjection.abstractions/9.0.0/microsoft.extensions.dependencyinjection.abstractions.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.dependencyinjection.autoactivation/9.10.0/microsoft.extensions.dependencyinjection.autoactivation.9.10.0.nupkg.sha512",
     "/home/sandbox/.nuget/packages/microsoft.extensions.dependencymodel/8.0.2/microsoft.extensions.dependencymodel.8.0.2.nupkg.sha512",
     "/home/sandbox/.nuget/packages/microsoft.extensions.diagnostics/8.0.1/microsoft.extensions.diagnostics.8.0.1.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.diagnostics.abstractions/8.0.1/microsoft.extensions.diagnostics.abstractions.8.0.1.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.diagnostics.abstractions/9.0.0/microsoft.extensions.diagnostics.abstractions.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.diagnostics.exceptionsummarization/9.10.0/microsoft.extensions.diagnostics.exceptionsummarization.9.10.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.features/8.0.22/microsoft.extensions.features.8.0.22.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.fileproviders.abstractions/9.0.0/microsoft.extensions.fileproviders.abstractions.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.hosting.abstractions/9.0.0/microsoft.extensions.hosting.abstractions.9.0.0.nupkg.sha512",
     "/home/sandbox/.nuget/packages/microsoft.extensions.http/8.0.1/microsoft.extensions.http.8.0.1.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.logging/8.0.1/microsoft.extensions.logging.8.0.1.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.logging.abstractions/8.0.2/microsoft.extensions.logging.abstractions.8.0.2.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.options/8.0.2/microsoft.extensions.options.8.0.2.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.options.configurationextensions/8.0.0/microsoft.extensions.options.configurationextensions.8.0.0.nupkg.sha512",
-    "/home/sandbox/.nuget/packages/microsoft.extensions.primitives/8.0.0/microsoft.extensions.primitives.8.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.http.diagnostics/9.10.0/microsoft.extensions.http.diagnostics.9.10.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.http.resilience/9.10.0/microsoft.extensions.http.resilience.9.10.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.logging/9.0.0/microsoft.extensions.logging.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.logging.abstractions/9.0.0/microsoft.extensions.logging.abstractions.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.logging.configuration/9.0.0/microsoft.extensions.logging.configuration.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.objectpool/8.0.21/microsoft.extensions.objectpool.8.0.21.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.options/9.0.0/microsoft.extensions.options.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.options.configurationextensions/9.0.0/microsoft.extensions.options.configurationextensions.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.primitives/9.0.0/microsoft.extensions.primitives.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.resilience/9.10.0/microsoft.extensions.resilience.9.10.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.servicediscovery/10.0.0/microsoft.extensions.servicediscovery.10.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.servicediscovery.abstractions/10.0.0/microsoft.extensions.servicediscovery.abstractions.10.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.telemetry/9.10.0/microsoft.extensions.telemetry.9.10.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/microsoft.extensions.telemetry.abstractions/9.10.0/microsoft.extensions.telemetry.abstractions.9.10.0.nupkg.sha512",
     "/home/sandbox/.nuget/packages/npgsql/8.0.6/npgsql.8.0.6.nupkg.sha512",
     "/home/sandbox/.nuget/packages/npgsql.entityframeworkcore.postgresql/8.0.11/npgsql.entityframeworkcore.postgresql.8.0.11.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry/1.11.2/opentelemetry.1.11.2.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry.api/1.12.0/opentelemetry.api.1.12.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry.api.providerbuilderextensions/1.12.0/opentelemetry.api.providerbuilderextensions.1.12.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry.exporter.opentelemetryprotocol/1.11.2/opentelemetry.exporter.opentelemetryprotocol.1.11.2.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry.extensions.hosting/1.11.2/opentelemetry.extensions.hosting.1.11.2.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry.instrumentation.aspnetcore/1.12.0/opentelemetry.instrumentation.aspnetcore.1.12.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry.instrumentation.http/1.12.0/opentelemetry.instrumentation.http.1.12.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/opentelemetry.instrumentation.runtime/1.12.0/opentelemetry.instrumentation.runtime.1.12.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/polly.core/8.4.2/polly.core.8.4.2.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/polly.extensions/8.4.2/polly.extensions.8.4.2.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/polly.ratelimiting/8.4.2/polly.ratelimiting.8.4.2.nupkg.sha512",
     "/home/sandbox/.nuget/packages/sqlitepclraw.bundle_e_sqlite3/2.1.6/sqlitepclraw.bundle_e_sqlite3.2.1.6.nupkg.sha512",
     "/home/sandbox/.nuget/packages/sqlitepclraw.core/2.1.6/sqlitepclraw.core.2.1.6.nupkg.sha512",
     "/home/sandbox/.nuget/packages/sqlitepclraw.lib.e_sqlite3/2.1.6/sqlitepclraw.lib.e_sqlite3.2.1.6.nupkg.sha512",
     "/home/sandbox/.nuget/packages/sqlitepclraw.provider.e_sqlite3/2.1.6/sqlitepclraw.provider.e_sqlite3.2.1.6.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/system.diagnostics.diagnosticsource/9.0.0/system.diagnostics.diagnosticsource.9.0.0.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/system.io.pipelines/8.0.0/system.io.pipelines.8.0.0.nupkg.sha512",
     "/home/sandbox/.nuget/packages/system.memory/4.5.3/system.memory.4.5.3.nupkg.sha512",
+    "/home/sandbox/.nuget/packages/system.threading.ratelimiting/8.0.0/system.threading.ratelimiting.8.0.0.nupkg.sha512",
     "/home/sandbox/.nuget/packages/uglytoad.pdfpig/1.7.0-custom-5/uglytoad.pdfpig.1.7.0-custom-5.nupkg.sha512",
     "/home/sandbox/.nuget/packages/uglytoad.pdfpig.core/1.7.0-custom-5/uglytoad.pdfpig.core.1.7.0-custom-5.nupkg.sha512",
     "/home/sandbox/.nuget/packages/uglytoad.pdfpig.fonts/1.7.0-custom-5/uglytoad.pdfpig.fonts.1.7.0-custom-5.nupkg.sha512",
     "/home/sandbox/.nuget/packages/uglytoad.pdfpig.tokenization/1.7.0-custom-5/uglytoad.pdfpig.tokenization.1.7.0-custom-5.nupkg.sha512",
     "/home/sandbox/.nuget/packages/uglytoad.pdfpig.tokens/1.7.0-custom-5/uglytoad.pdfpig.tokens.1.7.0-custom-5.nupkg.sha512"
   ],
-  "logs": []
+  "logs": [
+    {
+      "code": "NU1603",
+      "level": "Warning",
+      "warningLevel": 1,
+      "message": "Wakil.ServiceDefaults depends on Microsoft.Extensions.ServiceDiscovery (>= 9.10.0) but Microsoft.Extensions.ServiceDiscovery 9.10.0 was not found. An approximate best match of Microsoft.Extensions.ServiceDiscovery 10.0.0 was resolved.",
+      "libraryId": "Microsoft.Extensions.ServiceDiscovery",
+      "targetGraphs": [
+        "net8.0"
+      ]
+    },
+    {
+      "code": "NU1603",
+      "level": "Warning",
+      "warningLevel": 1,
+      "message": "Wakil.ServiceDefaults depends on OpenTelemetry.Instrumentation.AspNetCore (>= 1.11.2) but OpenTelemetry.Instrumentation.AspNetCore 1.11.2 was not found. An approximate best match of OpenTelemetry.Instrumentation.AspNetCore 1.12.0 was resolved.",
+      "libraryId": "OpenTelemetry.Instrumentation.AspNetCore",
+      "targetGraphs": [
+        "net8.0"
+      ]
+    },
+    {
+      "code": "NU1603",
+      "level": "Warning",
+      "warningLevel": 1,
+      "message": "Wakil.ServiceDefaults depends on OpenTelemetry.Instrumentation.Http (>= 1.11.2) but OpenTelemetry.Instrumentation.Http 1.11.2 was not found. An approximate best match of OpenTelemetry.Instrumentation.Http 1.12.0 was resolved.",
+      "libraryId": "OpenTelemetry.Instrumentation.Http",
+      "targetGraphs": [
+        "net8.0"
+      ]
+    },
+    {
+      "code": "NU1603",
+      "level": "Warning",
+      "warningLevel": 1,
+      "message": "Wakil.ServiceDefaults depends on OpenTelemetry.Instrumentation.Runtime (>= 1.11.2) but OpenTelemetry.Instrumentation.Runtime 1.11.2 was not found. An approximate best match of OpenTelemetry.Instrumentation.Runtime 1.12.0 was resolved.",
+      "libraryId": "OpenTelemetry.Instrumentation.Runtime",
+      "targetGraphs": [
+        "net8.0"
+      ]
+    }
+  ]
 }

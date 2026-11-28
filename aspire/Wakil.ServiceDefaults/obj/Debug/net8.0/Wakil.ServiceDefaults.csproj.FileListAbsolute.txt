@@ -1,0 +1,12 @@
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/bin/Debug/net8.0/Wakil.ServiceDefaults.deps.json
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/bin/Debug/net8.0/Wakil.ServiceDefaults.dll
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/bin/Debug/net8.0/Wakil.ServiceDefaults.pdb
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/Wakil.ServiceDefaults.csproj.AssemblyReference.cache
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/Wakil.ServiceDefaults.GeneratedMSBuildEditorConfig.editorconfig
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/Wakil.ServiceDefaults.AssemblyInfoInputs.cache
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/Wakil.ServiceDefaults.AssemblyInfo.cs
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/Wakil.ServiceDefaults.csproj.CoreCompileInputs.cache
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/Wakil.ServiceDefaults.dll
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/refint/Wakil.ServiceDefaults.dll
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/Wakil.ServiceDefaults.pdb
+/home/sandbox/wakil/aspire/Wakil.ServiceDefaults/obj/Debug/net8.0/ref/Wakil.ServiceDefaults.dll

@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Wakil.Application\Wakil.Application.csproj" />
     <ProjectReference Include="..\Wakil.Infrastructure\Wakil.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\aspire\Wakil.ServiceDefaults\Wakil.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

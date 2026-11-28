@@ -14,6 +14,8 @@ using Wakil.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(RegisterCommand).Assembly));
@@ -125,6 +127,7 @@ pub.MapPost("/{slug}/chat", async (string slug, ChatRequest req, IMediator med) 
 });
 
 app.MapFallbackToFile("index.html");
+app.MapDefaultEndpoints();
 
 app.Run();
 
