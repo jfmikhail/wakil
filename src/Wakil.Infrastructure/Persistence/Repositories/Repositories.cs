@@ -115,4 +115,8 @@ public class BookingRepository : IBookingRepository
     public Task<List<Booking>> List(Guid tenantId, int take = 200, CancellationToken ct = default) =>
         _db.Bookings.Where(b => b.TenantId == tenantId)
             .OrderByDescending(b => b.CreatedAt).Take(take).ToListAsync(ct);
+
+    public Task<Booking?> LatestForConversation(Guid conversationId, CancellationToken ct = default) =>
+        _db.Bookings.Where(b => b.ConversationId == conversationId)
+            .OrderByDescending(b => b.CreatedAt).FirstOrDefaultAsync(ct);
 }

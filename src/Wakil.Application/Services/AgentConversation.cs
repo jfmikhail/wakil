@@ -76,6 +76,14 @@ public class AgentConversation
             return AgentBrain.BookingConfirmedReply(tenant, slot, conv.CustomerName!, useAr);
         }
 
+        // 2b. Asking about an appointment already confirmed in this conversation?
+        if (AgentBrain.AsksWhen(trimmed)
+            && await _bookings.LatestForConversation(conv.Id, ct) is { } booking
+            && await _slots.ById(tenant.Id, booking.SlotId, ct) is { } booked)
+        {
+            return AgentBrain.MyBookingReply(tenant, booked, booking.CustomerName, useAr);
+        }
+
         // 3. Wants to see slots / book?
         if (AgentBrain.WantsSlots(trimmed))
         {

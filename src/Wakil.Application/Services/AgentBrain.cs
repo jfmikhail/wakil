@@ -63,6 +63,20 @@ public static class AgentBrain
             ? $"اتأكد الحجز يا {name}! ميعادك: {slot.Label}. نستناك."
             : $"Booked, {name}! Your slot: {slot.Label}. See you then.";
 
+    private static readonly Regex WhenRe = new(
+        @"(امتى|إمتى|ايمتى|فين ميعادي|ميعادي امتى|معادي|وقت الحجز|الحجز امتى|when is|what time is|my appointment|my booking)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static bool AsksWhen(string text) => WhenRe.IsMatch(text);
+
+    public static string MyBookingReply(Tenant tenant, Slot slot, string name, bool ar)
+    {
+        var when = slot.StartsAt.ToString("dddd d MMMM, h:mm tt");
+        return ar
+            ? $"ميعادك يا {name}: {slot.Label} — {when} في {tenant.Name}. لو محتاج تغيّره قولي."
+            : $"Your appointment at {tenant.Name} is {slot.Label} — {when}. Tell me if you need to change it.";
+    }
+
     public static string SlotTakenReply(bool ar) =>
         ar ? "للأسف الميعاد ده اتحجز دلوقتي. تحب تختار رقم تاني من المتاح؟"
            : "Sorry, that slot was just taken. Would you like to pick another number?";

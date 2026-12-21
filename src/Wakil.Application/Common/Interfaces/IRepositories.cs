@@ -56,4 +56,5 @@ public interface IBookingRepository
 {
     void Add(Booking booking);
     Task<List<Booking>> List(Guid tenantId, int take = 200, CancellationToken ct = default);
+    Task<Booking?> LatestForConversation(Guid conversationId, CancellationToken ct = default);
 }
