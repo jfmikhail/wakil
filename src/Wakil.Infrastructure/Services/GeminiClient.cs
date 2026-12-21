@@ -28,7 +28,9 @@ public class GeminiClient : IGeminiClient
             {
                 system_instruction = new { parts = new[] { new { text = systemPrompt } } },
                 contents = new[] { new { role = "user", parts = new[] { new { text = userPrompt } } } },
-                generationConfig = new { temperature = 0.3, maxOutputTokens = 300 }
+                // Thinking models spend tokens on reasoning first; disable thinking and give room
+                // for a short spoken-style answer, or the text comes back empty.
+                generationConfig = new { temperature = 0.3, maxOutputTokens = 800, thinkingConfig = new { thinkingBudget = 0 } }
             };
             using var res = await http.PostAsJsonAsync(url, payload, ct);
             if (!res.IsSuccessStatusCode) return null;
