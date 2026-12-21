@@ -14,7 +14,7 @@ public class GeminiClient : IGeminiClient
     {
         _httpFactory = httpFactory;
         // Google retires model names; keep this overridable without a rebuild.
-        _model = config["Gemini:Model"] ?? "gemini-flash-latest";
+        _model = config["Gemini:Model"] ?? "gemini-flash-lite-latest";
     }
 
     public async Task<string?> GenerateAsync(string apiKey, string systemPrompt, string userPrompt,
@@ -30,7 +30,7 @@ public class GeminiClient : IGeminiClient
                 contents = new[] { new { role = "user", parts = new[] { new { text = userPrompt } } } },
                 // Thinking models spend tokens on reasoning first; disable thinking and give room
                 // for a short spoken-style answer, or the text comes back empty.
-                generationConfig = new { temperature = 0.3, maxOutputTokens = 800, thinkingConfig = new { thinkingBudget = 0 } }
+                generationConfig = new { temperature = 0.3, maxOutputTokens = 300 }
             };
             using var res = await http.PostAsJsonAsync(url, payload, ct);
             if (!res.IsSuccessStatusCode) return null;
