@@ -90,6 +90,13 @@ public class AgentConversation
             return AgentBrain.MyBookingReply(tenant, booked, booking.CustomerName, useAr);
         }
 
+        // 2b2. Acknowledgement or closer: a short natural reply, never the handoff fallback.
+        if (AgentBrain.IsAcknowledgement(trimmed))
+        {
+            var hasBooking = await _bookings.LatestForConversation(conv.Id, ct) is not null;
+            return AgentBrain.AckReply(useAr, hasBooking);
+        }
+
         // 2c. Price question: answered from the service catalog, never from document search,
         // so it is correct in Arabic and English however the customer phrases it.
         if (AgentBrain.WantsPrices(trimmed))

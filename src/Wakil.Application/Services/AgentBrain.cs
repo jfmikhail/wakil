@@ -81,6 +81,22 @@ public static class AgentBrain
 
     public static bool AsksWhen(string text) => WhenRe.IsMatch(text);
 
+    // Whole-message acknowledgements and closers. Anchored, so "الحجز تمام؟" stays a question.
+    private static readonly Regex AckRe = new(
+        @"^[\s\p{So}!.,؟?]*(" +
+        @"تمام|تم|ماشي|ماشى|أوك|اوك|أوكي|اوكي|حاضر|شكرا|شكرًا|متشكر|متشكرة|ربنا يخليك|تسلم|تسلمي|سلام|باي|مع السلامة|" +
+        @"ok|okay|thanks|thank you|thx|ty|cheers|see you|bye|cool|great|perfect|got it|noted|sounds good|alright" +
+        @")[\s\p{So}!.,؟?]*$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static bool IsAcknowledgement(string text) =>
+        text.Trim().Length <= 30 && AckRe.IsMatch(text.Trim());
+
+    public static string AckReply(bool ar, bool hasBooking) =>
+        ar
+            ? (hasBooking ? "تم، نستناك في الميعاد. لو محتاج أي حاجة أنا هنا." : "تحت أمرك. لو عايز تعرف أسعار أو تحجز، قولي.")
+            : (hasBooking ? "Done, see you then. Anything else, just ask." : "You're welcome. If you want prices or a booking, just say so.");
+
     private static readonly Regex PriceRe = new(
         @"(اسعار|أسعار|السعر|سعر|بكام|كام|بكم|price|prices|cost|costs|how much|fees?|rate)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
