@@ -33,7 +33,12 @@ public class GeminiClient : IGeminiClient
             using var res = await http.PostAsJsonAsync(url, payload, ct);
             if (!res.IsSuccessStatusCode) return null;
             var body = await res.Content.ReadFromJsonAsync<GeminiResponse>(cancellationToken: ct);
-            return body?.Candidates?.FirstOrDefault()?.Content?.Parts?.FirstOrDefault()?.Text?.Trim();
+            // Responses can carry several parts (and thinking parts); join every real text part.
+            var parts = body?.Candidates?.FirstOrDefault()?.Content?.Parts;
+            var text = parts is null
+                ? null
+                : string.Concat(parts.Where(x => !x.Thought && !string.IsNullOrEmpty(x.Text)).Select(x => x.Text)).Trim();
+            return string.IsNullOrWhiteSpace(text) ? null : text;
         }
         catch
         {
@@ -56,5 +61,6 @@ public class GeminiClient : IGeminiClient
     private class Part
     {
         [JsonPropertyName("text")] public string? Text { get; set; }
+        [JsonPropertyName("thought")] public bool Thought { get; set; }
     }
 }
