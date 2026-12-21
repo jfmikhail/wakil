@@ -13,6 +13,11 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
         var pg = config.GetConnectionString("DefaultConnection");
+
+        // Startup diagnostic (no secret): shape of the configured connection string.
+        var connKeys = string.Join(",", Environment.GetEnvironmentVariables().Keys.Cast<string>()
+            .Where(k => k.Contains("CONN", StringComparison.OrdinalIgnoreCase)));
+        Console.WriteLine($"[db] env conn keys=[{connKeys}] len={pg?.Length ?? -1} hex={(pg is null ? "null" : Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(pg[..Math.Min(14, pg.Length)])))}");
         services.AddDbContext<AppDbContext>(opt =>
         {
             if (!string.IsNullOrWhiteSpace(pg))
