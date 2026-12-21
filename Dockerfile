@@ -10,8 +10,9 @@ RUN npx ng build --configuration production
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS api
 WORKDIR /src
 COPY src/ ./src/
+COPY aspire/ ./aspire/
 COPY Wakil.sln ./
-RUN dotnet restore Wakil.sln
+RUN dotnet restore src/Wakil.Api/Wakil.Api.csproj
 RUN dotnet publish src/Wakil.Api -c Release -o /app/publish --no-restore
 
 # Runtime
