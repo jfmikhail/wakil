@@ -43,13 +43,25 @@ public static class AgentBrain
         return null;
     }
 
+    // The slot name in the language of the conversation, never the other language.
+    public static string SlotLabel(Slot slot, bool ar)
+    {
+        if (ar)
+            return string.IsNullOrWhiteSpace(slot.LabelAr)
+                ? (string.IsNullOrWhiteSpace(slot.LabelEn) ? slot.Label : slot.LabelEn)
+                : slot.LabelAr;
+        return string.IsNullOrWhiteSpace(slot.LabelEn)
+            ? (string.IsNullOrWhiteSpace(slot.LabelAr) ? slot.Label : slot.LabelAr)
+            : slot.LabelEn;
+    }
+
     public static string ListSlotsReply(Tenant tenant, List<Slot> freeSlots, bool ar)
     {
         if (freeSlots.Count == 0)
             return ar
                 ? "للأسف مفيش مواعيد فاضية دلوقتي. سيب رقمك وهنكلمك أول ما يتفتح ميعاد."
                 : "Sorry, no free slots right now. Leave your number and we will call you once one opens up.";
-        var lines = freeSlots.Select((s, i) => $"{i + 1}. {s.Label}");
+        var lines = freeSlots.Select((s, i) => $"{i + 1}. {SlotLabel(s, ar)}");
         var header = ar ? "المواعيد المتاحة:" : "Available slots:";
         var footer = ar ? "ابعت رقم الميعاد اللي يناسبك." : "Send the number of the slot that suits you.";
         return header + "\n" + string.Join("\n", lines) + "\n" + footer;
@@ -60,8 +72,8 @@ public static class AgentBrain
 
     public static string BookingConfirmedReply(Tenant tenant, Slot slot, string name, bool ar) =>
         ar
-            ? $"اتأكد الحجز يا {name}! ميعادك: {slot.Label}. نستناك."
-            : $"Booked, {name}! Your slot: {slot.Label}. See you then.";
+            ? $"اتأكد الحجز يا {name}! ميعادك: {SlotLabel(slot, true)}. نستناك."
+            : $"Booked, {name}! Your slot: {SlotLabel(slot, false)}. See you then.";
 
     private static readonly Regex WhenRe = new(
         @"(امتى|إمتى|ايمتى|فين ميعادي|ميعادي امتى|معادي|وقت الحجز|الحجز امتى|when is|what time is|my appointment|my booking)",
@@ -131,8 +143,8 @@ public static class AgentBrain
     {
         var when = slot.StartsAt.ToString("dddd d MMMM, h:mm tt");
         return ar
-            ? $"ميعادك يا {name}: {slot.Label} — {when} في {tenant.Name}. لو محتاج تغيّره قولي."
-            : $"Your appointment at {tenant.Name} is {slot.Label} — {when}. Tell me if you need to change it.";
+            ? $"ميعادك يا {name}: {SlotLabel(slot, true)} — {when} في {tenant.Name}. لو محتاج تغيّره قولي."
+            : $"Your appointment at {tenant.Name} is {SlotLabel(slot, false)} — {when}. Tell me if you need to change it.";
     }
 
     public static string SlotTakenReply(bool ar) =>

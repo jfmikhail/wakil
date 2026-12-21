@@ -24,8 +24,8 @@ export class ApiService {
   deleteFile(id: string) { return firstValueFrom(this.http.delete(`/api/files/${id}`)); }
 
   listSlots() { return firstValueFrom(this.http.get<any[]>('/api/slots')); }
-  addSlot(startsAt: string, label: string) {
-    return firstValueFrom(this.http.post<any>('/api/slots', { startsAt, label }));
+  addSlot(startsAt: string, label: string, labelEn?: string, labelAr?: string) {
+    return firstValueFrom(this.http.post<any>('/api/slots', { startsAt, label, labelEn, labelAr }));
   }
   deleteSlot(id: string) { return firstValueFrom(this.http.delete(`/api/slots/${id}`)); }
 

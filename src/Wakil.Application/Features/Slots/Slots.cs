@@ -4,9 +4,9 @@ using Wakil.Domain.Entities;
 
 namespace Wakil.Application.Features.Slots;
 
-public record AddSlotCommand(Guid TenantId, DateTime StartsAt, string Label) : IRequest<SlotDto?>;
+public record AddSlotCommand(Guid TenantId, DateTime StartsAt, string Label, string? LabelEn = null, string? LabelAr = null) : IRequest<SlotDto?>;
 
-public record SlotDto(Guid Id, DateTime StartsAt, string Label, bool IsBooked);
+public record SlotDto(Guid Id, DateTime StartsAt, string Label, string? LabelEn, string? LabelAr, bool IsBooked);
 
 public class AddSlotHandler : IRequestHandler<AddSlotCommand, SlotDto?>
 {
@@ -21,10 +21,16 @@ public class AddSlotHandler : IRequestHandler<AddSlotCommand, SlotDto?>
 
     public async Task<SlotDto?> Handle(AddSlotCommand cmd, CancellationToken ct)
     {
-        var slot = new Slot { TenantId = cmd.TenantId, StartsAt = cmd.StartsAt, Label = cmd.Label.Trim() };
+        var label = cmd.Label.Trim();
+        var slot = new Slot
+        {
+            TenantId = cmd.TenantId, StartsAt = cmd.StartsAt, Label = label,
+            LabelEn = string.IsNullOrWhiteSpace(cmd.LabelEn) ? label : cmd.LabelEn!.Trim(),
+            LabelAr = string.IsNullOrWhiteSpace(cmd.LabelAr) ? label : cmd.LabelAr!.Trim()
+        };
         _slots.Add(slot);
         await _uow.SaveChangesAsync(ct);
-        return new SlotDto(slot.Id, slot.StartsAt, slot.Label, slot.IsBooked);
+        return new SlotDto(slot.Id, slot.StartsAt, slot.Label, slot.LabelEn, slot.LabelAr, slot.IsBooked);
     }
 }
 
@@ -37,7 +43,7 @@ public class ListSlotsHandler : IRequestHandler<ListSlotsQuery, List<SlotDto>>
 
     public async Task<List<SlotDto>> Handle(ListSlotsQuery q, CancellationToken ct)
         => (await _slots.List(q.TenantId, ct))
-            .Select(s => new SlotDto(s.Id, s.StartsAt, s.Label, s.IsBooked))
+            .Select(s => new SlotDto(s.Id, s.StartsAt, s.Label, s.LabelEn, s.LabelAr, s.IsBooked))
             .ToList();
 }
 

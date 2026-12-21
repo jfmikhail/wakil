@@ -53,6 +53,8 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Tenants_WhatsAppPhoneNumberId\" ON \"Tenants\" (\"WhatsAppPhoneNumberId\")");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"Services\" (\"Id\" uuid PRIMARY KEY, \"TenantId\" uuid NOT NULL, \"NameEn\" text NOT NULL DEFAULT '', \"NameAr\" text NOT NULL DEFAULT '', \"PriceEgp\" numeric NOT NULL DEFAULT 0, \"SortOrder\" integer NOT NULL DEFAULT 0, \"CreatedAt\" timestamp with time zone NOT NULL DEFAULT now())");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Services_TenantId\" ON \"Services\" (\"TenantId\")");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Slots\" ADD COLUMN IF NOT EXISTS \"LabelEn\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Slots\" ADD COLUMN IF NOT EXISTS \"LabelAr\" text NULL");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Conversations_Tenant_Channel_Contact\" ON \"Conversations\" (\"TenantId\", \"Channel\", \"ExternalContact\")");
     }
 
@@ -87,6 +89,26 @@ using (var scope = app.Services.CreateScope())
             Console.WriteLine($"[demo] bound WhatsApp number {sandboxNumberId} to {demo.Slug}");
         }
 
+        // Backfill bilingual slot labels for slots created before the split.
+        var labelMap = new Dictionary<string, string>
+        {
+            ["تنظيف الأسنان"] = "Dental cleaning",
+            ["كشف عام"] = "General checkup",
+            ["تبييض الأسنان"] = "Teeth whitening",
+            ["حشو العصب"] = "Root canal",
+            ["خلع ضرس"] = "Tooth extraction",
+            ["حشو الأسنان"] = "Dental filling",
+            ["استشارة تقويم"] = "Braces consultation",
+            ["كشف أطفال"] = "Child checkup",
+            ["أشعة"] = "X-ray"
+        };
+        foreach (var slot in db.Slots.Where(x => x.TenantId == demo.Id && x.LabelEn == null).ToList())
+        {
+            slot.LabelAr ??= slot.Label;
+            slot.LabelEn = labelMap.TryGetValue(slot.Label, out var en) ? en : slot.Label;
+        }
+        db.SaveChanges();
+
         if (!db.Services.Any(s => s.TenantId == demo.Id))
         {
             var catalog = new (string en, string ar, decimal price)[]
@@ -114,8 +136,8 @@ using (var scope = app.Services.CreateScope())
         if (!db.Slots.Any(s => s.TenantId == demo.Id))
         {
             var start = DateTime.UtcNow.Date.AddDays(1).AddHours(9);
-            db.Slots.Add(new Wakil.Domain.Entities.Slot { TenantId = demo.Id, StartsAt = start, Label = "تنظيف الأسنان" });
-            db.Slots.Add(new Wakil.Domain.Entities.Slot { TenantId = demo.Id, StartsAt = start.AddHours(2), Label = "كشف عام" });
+            db.Slots.Add(new Wakil.Domain.Entities.Slot { TenantId = demo.Id, StartsAt = start, Label = "تنظيف الأسنان", LabelEn = "Dental cleaning", LabelAr = "تنظيف الأسنان" });
+            db.Slots.Add(new Wakil.Domain.Entities.Slot { TenantId = demo.Id, StartsAt = start.AddHours(2), Label = "كشف عام", LabelEn = "General checkup", LabelAr = "كشف عام" });
             db.SaveChanges();
             Console.WriteLine("[demo] seeded two slots");
         }
@@ -178,7 +200,7 @@ var slots = app.MapGroup("/api/slots").RequireAuthorization();
 slots.MapGet("/", async (HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new ListSlotsQuery(TenantId(ctx)!.Value))));
 slots.MapPost("/", async (AddSlotRequest req, HttpContext ctx, IMediator med) =>
-    Results.Ok(await med.Send(new AddSlotCommand(TenantId(ctx)!.Value, req.StartsAt, req.Label))));
+    Results.Ok(await med.Send(new AddSlotCommand(TenantId(ctx)!.Value, req.StartsAt, req.Label, req.LabelEn, req.LabelAr))));
 slots.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
     await med.Send(new DeleteSlotCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound());
 
@@ -313,7 +335,7 @@ static async Task SignIn(HttpContext ctx, Guid tenantId)
 
 public record RegisterRequest(string BusinessName, string Type, string Email, string Password);
 public record LoginRequest(string Email, string Password);
-public record AddSlotRequest(DateTime StartsAt, string Label);
+public record AddSlotRequest(DateTime StartsAt, string Label, string? LabelEn, string? LabelAr);
 public record UpdateSettingsRequest(string? GeminiKey, string? WelcomeMessage);
 public record ChatRequest(Guid? ConversationId, string Text);
 public record AddServiceRequest(string NameEn, string NameAr, decimal PriceEgp);

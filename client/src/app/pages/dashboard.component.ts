@@ -43,13 +43,14 @@ import { ApiService } from '../api.service';
       <!-- SLOTS -->
       <section *ngIf="tab === 'slots'">
         <div class="add-slot">
-          <input [(ngModel)]="slotLabel" [placeholder]="i18n.t('slotLabel')" />
+          <input [(ngModel)]="slotLabelAr" [placeholder]="i18n.t('slotLabel')" />
+          <input [(ngModel)]="slotLabelEn" [placeholder]="i18n.t('slotLabelEn')" />
           <input [(ngModel)]="slotTime" type="datetime-local" />
           <button class="btn primary" (click)="addSlot()">{{ i18n.t('addSlot') }}</button>
         </div>
         <p *ngIf="!slots.length" class="empty">{{ i18n.t('noSlots') }}</p>
         <div class="row" *ngFor="let s of slots">
-          <span>{{ s.label }} <em class="tag" [class.booked]="s.isBooked">{{ s.isBooked ? i18n.t('booked') : i18n.t('free') }}</em></span>
+          <span>{{ i18n.lang === 'ar' ? (s.labelAr || s.label) : (s.labelEn || s.label) }} <em class="tag" [class.booked]="s.isBooked">{{ s.isBooked ? i18n.t('booked') : i18n.t('free') }}</em></span>
           <button class="ghost" (click)="delSlot(s)">{{ i18n.t('delete') }}</button>
         </div>
       </section>
@@ -137,7 +138,7 @@ export class DashboardComponent implements OnInit {
   tabs = ['files', 'services', 'slots', 'conversations', 'bookings', 'settings'];
   files: any[] = []; slots: any[] = []; conversations: any[] = []; bookings: any[] = []; messages: any[] = [];
   services: any[] = []; svcEn = ''; svcAr = ''; svcPrice: number | null = null;
-  slotLabel = ''; slotTime = '';
+  slotLabel = ''; slotLabelEn = ''; slotLabelAr = ''; slotTime = '';
   geminiKey = ''; welcomeMessage = ''; saved = false;
   uploading = false; fileError = '';
   origin = window.location.origin;
@@ -180,9 +181,10 @@ export class DashboardComponent implements OnInit {
   async delFile(f: any) { await this.api.deleteFile(f.id); await this.loadFiles(); }
 
   async addSlot() {
-    if (!this.slotLabel || !this.slotTime) return;
-    await this.api.addSlot(new Date(this.slotTime).toISOString(), this.slotLabel);
-    this.slotLabel = ''; this.slotTime = '';
+    if (!this.slotTime || (!this.slotLabelAr && !this.slotLabelEn)) return;
+    const label = this.slotLabelAr || this.slotLabelEn;
+    await this.api.addSlot(new Date(this.slotTime).toISOString(), label, this.slotLabelEn, this.slotLabelAr);
+    this.slotLabelAr = ''; this.slotLabelEn = ''; this.slotTime = '';
     await this.loadSlots();
   }
 

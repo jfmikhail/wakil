@@ -4,7 +4,9 @@ public class Slot
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
-    public string Label { get; set; } = ""; // display label, e.g. "Sunday 5:00 PM"
+    public string Label { get; set; } = "";   // legacy/fallback label
+    public string? LabelEn { get; set; }      // e.g. "Sunday 5:00 PM"
+    public string? LabelAr { get; set; }      // e.g. "الأحد 5 مساءً"
     public DateTime StartsAt { get; set; }
     public bool IsBooked { get; set; }
 }
