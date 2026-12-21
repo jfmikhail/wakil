@@ -144,6 +144,9 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Liveness probe for the keep-alive job: no DB, no auth, fast even on a cold start.
+app.MapGet("/health", () => Results.Ok(new { status = "ok", at = DateTime.UtcNow }));
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
