@@ -1,0 +1,23 @@
+# Keeps the free Render instance awake so WhatsApp webhooks are not lost to a cold start.
+# Render's free tier sleeps after ~15 minutes of inactivity and needs ~50s to wake, while
+# Kapso gives a webhook about 10 seconds. A ping every 10 minutes keeps it warm.
+name: keep-alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Wakil health endpoint
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://wakil-v4cz.onrender.com/health || true)
+            echo "attempt $i -> $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "health endpoint did not answer 200"; exit 1
