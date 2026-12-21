@@ -7,35 +7,91 @@ namespace Wakil.Infrastructure.Services;
 
 public class PdfTextExtractor : IPdfTextExtractor
 {
+    // One line of the page = one line of text. PdfPig's page.Text glues every text
+    // fragment together with no separators, which used to collapse a whole document
+    // into a single line and defeat the chunker below. Words are grouped by baseline
+    // so each visual line survives, in reading order.
     public string ExtractText(Stream pdfStream)
     {
         using var doc = PdfDocument.Open(pdfStream);
         var sb = new StringBuilder();
         foreach (var page in doc.GetPages())
-            sb.AppendLine(page.Text);
+        {
+            var words = page.GetWords().ToList();
+            if (words.Count == 0)
+            {
+                sb.AppendLine(page.Text);
+                sb.AppendLine();
+                continue;
+            }
+
+            foreach (var line in words
+                .GroupBy(w => Math.Round(w.BoundingBox.Bottom / 3.0))
+                .OrderByDescending(g => g.Key)
+                .Select(g => string.Join(" ", g.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text))))
+            {
+                sb.AppendLine(line);
+            }
+            sb.AppendLine();
+        }
         return sb.ToString();
     }
 
-    // Split into ~800-char chunks on line boundaries.
+    // Split into ~800-char chunks on line boundaries, and inside a line when the line
+    // alone is longer than the limit (a long paragraph with no line breaks).
     public List<string> Chunk(string text, int maxLen = 800)
     {
         var chunks = new List<string>();
+        var current = new StringBuilder();
+
+        void Flush()
+        {
+            if (current.Length == 0) return;
+            chunks.Add(current.ToString().TrimEnd());
+            current.Clear();
+        }
+
         var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
         var lines = normalized.Split('\n', StringSplitOptions.RemoveEmptyEntries)
                               .Select(l => l.Trim())
                               .Where(l => l.Length > 0);
-        var current = new StringBuilder();
-        foreach (var line in lines)
+
+        foreach (var raw in lines)
         {
-            if (current.Length + line.Length + 1 > maxLen && current.Length > 0)
+            foreach (var line in SplitLongLine(raw, maxLen))
             {
-                chunks.Add(current.ToString());
-                current.Clear();
+                if (current.Length + line.Length + 1 > maxLen && current.Length > 0)
+                    Flush();
+                current.AppendLine(line);
             }
-            current.AppendLine(line);
         }
-        if (current.Length > 0) chunks.Add(current.ToString());
+        Flush();
         return chunks;
+    }
+
+    // A line longer than the limit is cut at the last sentence end (or space) in the window.
+    private static IEnumerable<string> SplitLongLine(string line, int maxLen)
+    {
+        if (line.Length <= maxLen)
+        {
+            yield return line;
+            yield break;
+        }
+
+        var start = 0;
+        while (start < line.Length)
+        {
+            var take = Math.Min(maxLen, line.Length - start);
+            if (start + take < line.Length)
+            {
+                var window = line.Substring(start, take);
+                var cut = window.LastIndexOfAny(new[] { '.', '!', '?', '؛' });
+                if (cut < take / 2) cut = window.LastIndexOf(' ');
+                if (cut > 0) take = cut + 1;
+            }
+            yield return line.Substring(start, take).Trim();
+            start += take;
+        }
     }
 }
 

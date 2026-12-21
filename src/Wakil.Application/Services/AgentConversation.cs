@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Wakil.Application.Common.Interfaces;
 using Wakil.Domain.Entities;
 
@@ -14,10 +15,11 @@ public class AgentConversation
     private readonly IGeminiClient _gemini;
     private readonly IAgentOptions _options;
     private readonly IServiceRepository _services;
+    private readonly ILogger<AgentConversation> _log;
 
     public AgentConversation(ISlotRepository slots, IDocumentRepository documents,
         IBookingRepository bookings, IGeminiClient gemini, IAgentOptions options,
-        IServiceRepository services)
+        IServiceRepository services, ILogger<AgentConversation> log)
     {
         _services = services;
         _slots = slots;
@@ -25,6 +27,7 @@ public class AgentConversation
         _bookings = bookings;
         _gemini = gemini;
         _options = options;
+        _log = log;
     }
 
     public async Task<string> ReplyAsync(Tenant tenant, Conversation conv, string text, CancellationToken ct)
@@ -108,8 +111,9 @@ public class AgentConversation
                 return AgentBrain.PricesListReply(tenant, catalog, useAr);
         }
 
-        // 3. Wants to see slots / book?
-        if (AgentBrain.WantsSlots(trimmed))
+        // 3. Wants to see slots / book? Hours and cancellation questions are policy questions:
+        // "مواعيد العمل" and "can I cancel my appointment" must reach the documents, not the slot list.
+        if (AgentBrain.WantsSlots(trimmed) && !AgentBrain.WantsPolicyOrHours(trimmed))
         {
             conv.OfferedSlots = freeSlots.Count > 0;
             return AgentBrain.ListSlotsReply(tenant, freeSlots, useAr);
@@ -125,26 +129,49 @@ public class AgentConversation
         if (hits.Count == 0)
             return AgentBrain.FallbackReply(useAr);
 
+        _log.LogInformation("[agent] q=\"{Question}\" chunks={Chunks} hits={Hits} top={Top}",
+            trimmed.Length > 120 ? trimmed[..120] : trimmed, chunks.Count, hits.Count,
+            string.Join(", ", hits.Select(h => $"{h.chunk.DocumentId.ToString()[..8]}:{h.score}")));
+
         var key = string.IsNullOrWhiteSpace(tenant.GeminiKey) ? _options.DefaultGeminiKey : tenant.GeminiKey;
-        if (!string.IsNullOrWhiteSpace(key))
+        if (string.IsNullOrWhiteSpace(key))
         {
-            var context = string.Join("\n---\n", hits.Select(h => h.chunk.Text));
-            var language = useAr
-                ? "Reply in Egyptian Arabic even though the context below is in English: translate it. " +
-                  "Write prices naturally in Arabic, for example 2500 جنيه instead of 2500 EGP. " +
-                  "Write doctor and service names the way an Egyptian clinic would say them."
-                : "Reply in English. Write prices in EGP.";
-            var system = $"""
-                You are the customer-service assistant of {tenant.Name}.
-                Answer ONLY from the context below. {language}
-                Be brief and helpful. If the answer is not in the context, say you will pass it to the team.
-                Context:
-                {context}
-                """;
-            return await _gemini.GenerateAsync(key!, system, trimmed, ct)
-                   ?? Retrieval.ComposeAnswer(hits);
+            // No model, no natural answer. Never send the customer a dumped document.
+            tenant.GeminiLastError = "No Gemini key is set for this business";
+            tenant.GeminiLastErrorAt = DateTime.UtcNow;
+            return AgentBrain.FallbackReply(useAr);
         }
 
-        return Retrieval.ComposeAnswer(hits);
+        var context = string.Join("\n---\n", hits.Select(h => h.chunk.Text));
+        var language = useAr
+            ? "Reply in Egyptian Arabic even though the context below is in English: translate it. " +
+              "Write prices naturally in Arabic, for example 2500 جنيه instead of 2500 EGP. " +
+              "Write doctor and service names the way an Egyptian clinic would say them."
+            : "Reply in English. Write prices in EGP.";
+        var system = $"""
+            You are the customer-service assistant of {tenant.Name}.
+            Answer ONLY from the context below. {language}
+            Be brief and helpful. If the answer is not in the context, say you will pass it to the team.
+            Context:
+            {context}
+            """;
+
+        var result = await _gemini.GenerateAsync(key!, system, trimmed, ct);
+        if (result.Ok)
+        {
+            if (tenant.GeminiLastError != null)
+            {
+                tenant.GeminiLastError = null;
+                tenant.GeminiLastErrorAt = null;
+            }
+            return result.Text!;
+        }
+
+        // The model failed: record why (the owner sees it in Settings), log it, and answer
+        // the customer with the handoff line instead of a wall of raw document text.
+        tenant.GeminiLastError = result.Error ?? "Gemini call failed";
+        tenant.GeminiLastErrorAt = DateTime.UtcNow;
+        _log.LogWarning("[agent] model failed, handing off: {Error}", tenant.GeminiLastError);
+        return AgentBrain.FallbackReply(useAr);
     }
 }

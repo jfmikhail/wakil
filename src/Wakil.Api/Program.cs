@@ -48,6 +48,8 @@ using (var scope = app.Services.CreateScope())
     {
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"WhatsAppPhoneNumberId\" text NULL");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"WhatsAppApiKey\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"GeminiLastError\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"GeminiLastErrorAt\" timestamp with time zone NULL");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"Channel\" text NOT NULL DEFAULT 'web'");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"ExternalContact\" text NULL");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Tenants_WhatsAppPhoneNumberId\" ON \"Tenants\" (\"WhatsAppPhoneNumberId\")");
@@ -198,6 +200,9 @@ files.MapPost("/", async (HttpContext ctx, IMediator med) =>
 }).DisableAntiforgery();
 files.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
     await med.Send(new DeleteDocumentCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound());
+files.MapGet("/{id:guid}/chunks", async (Guid id, HttpContext ctx, IMediator med) =>
+    await med.Send(new GetDocumentChunksQuery(TenantId(ctx)!.Value, id)) is { } chunks
+        ? Results.Ok(chunks) : Results.NotFound());
 
 var slots = app.MapGroup("/api/slots").RequireAuthorization();
 slots.MapGet("/", async (HttpContext ctx, IMediator med) =>
@@ -231,8 +236,10 @@ app.MapGet("/api/settings", async (HttpContext ctx, IMediator med) =>
     return s is null ? Results.NotFound() : Results.Ok(s);
 }).RequireAuthorization();
 app.MapPut("/api/settings", async (UpdateSettingsRequest req, HttpContext ctx, IMediator med) =>
-    await med.Send(new UpdateSettingsCommand(TenantId(ctx)!.Value, req.GeminiKey, req.WelcomeMessage))
-        ? Results.Ok() : Results.NotFound()).RequireAuthorization();
+{
+    var result = await med.Send(new UpdateSettingsCommand(TenantId(ctx)!.Value, req.GeminiKey, req.WelcomeMessage));
+    return result.Saved ? Results.Ok(result) : Results.NotFound();
+}).RequireAuthorization();
 
 var pub = app.MapGroup("/api/public");
 pub.MapGet("/{slug}", async (string slug, IMediator med) =>

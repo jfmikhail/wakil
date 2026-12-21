@@ -29,6 +29,7 @@ public interface IDocumentRepository
     void AddChunks(IEnumerable<Chunk> chunks);
     void RemoveChunksFor(Guid documentId);
     Task<List<Chunk>> ChunksForTenant(Guid tenantId, CancellationToken ct = default);
+    Task<List<Chunk>> ChunksForDocument(Guid documentId, CancellationToken ct = default);
 }
 
 public interface ISlotRepository

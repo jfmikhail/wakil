@@ -49,8 +49,21 @@ public class DocumentRepository : IDocumentRepository
     public void RemoveChunksFor(Guid documentId) =>
         _db.Chunks.RemoveRange(_db.Chunks.Where(c => c.DocumentId == documentId));
 
+    // Newest document first: when two chunks score the same, the newer document wins the tie
+    // (retrieval keeps the input order for equal scores), so an old leftover sheet cannot
+    // outrank the file that replaced it.
     public Task<List<Chunk>> ChunksForTenant(Guid tenantId, CancellationToken ct = default) =>
-        _db.Chunks.Where(c => c.TenantId == tenantId).ToListAsync(ct);
+        _db.Chunks.Where(c => c.TenantId == tenantId)
+            .Join(_db.Documents, c => c.DocumentId, d => d.Id, (c, d) => new { Chunk = c, d.UploadedAt })
+            .OrderByDescending(x => x.UploadedAt)
+            .ThenBy(x => x.Chunk.Ordinal)
+            .Select(x => x.Chunk)
+            .ToListAsync(ct);
+
+    public Task<List<Chunk>> ChunksForDocument(Guid documentId, CancellationToken ct = default) =>
+        _db.Chunks.Where(c => c.DocumentId == documentId)
+            .OrderBy(c => c.Ordinal)
+            .ToListAsync(ct);
 }
 
 public class SlotRepository : ISlotRepository

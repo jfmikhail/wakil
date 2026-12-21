@@ -103,6 +103,18 @@ public static class AgentBrain
 
     public static bool WantsPrices(string text) => PriceRe.IsMatch(text);
 
+    // Opening hours and cancellation/reschedule questions. These contain booking words
+    // ("مواعيد", "appointment") but must be answered from the documents, not with the slot list.
+    private static readonly Regex HoursRe = new(
+        @"(مواعيد\s+(ال)?(عمل|شغل)|ساعات\s+(ال)?(عمل|شغل)|بتفتحوا|بتقفلوا|تفتحوا|تقفلوا|open(ing)?\s+(hours|times)|working\s+hours|closing\s+time|what\s+time.*(open|close)|when.*(open|close))",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex PolicyRe = new(
+        @"(الغاء|إلغاء|ألغي|الغي|غيار|أأجل|cancel|reschedul|refund|سياسة)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static bool WantsPolicyOrHours(string text) => HoursRe.IsMatch(text) || PolicyRe.IsMatch(text);
+
     private static string Price(decimal v) => v == Math.Floor(v) ? ((long)v).ToString() : v.ToString("0.##");
 
     public static string PricesListReply(Tenant tenant, List<Service> services, bool ar)
@@ -134,25 +146,49 @@ public static class AgentBrain
         w.StartsWith("ال") && w.Length > 3 ? w[2..] : w;
 
     // Does the message name one of the catalog services? Matches either language's name.
+    // Scores every service and takes the best match, so "dental filling" beats "dental cleaning"
+    // on the shared word "dental"; a single shared word only wins when no other service shares it.
     public static Service? MatchService(string text, List<Service> services)
     {
         var t = text.ToLowerInvariant();
         var qWords = Retrieval.Tokenize(text).Select(StripArabicArticle).ToHashSet();
-        return services.FirstOrDefault(sv =>
-        {
-            var en = sv.NameEn.ToLowerInvariant();
-            if (en.Length >= 3 && t.Contains(en)) return true;
-            if (!string.IsNullOrWhiteSpace(sv.NameAr) && t.Contains(sv.NameAr)) return true;
 
-            // Arabic name words, with and without "ال": "التبييض" should match "تبييض الأسنان"
-            var arWords = Retrieval.Tokenize(sv.NameAr).Select(StripArabicArticle).Where(w => w.Length >= 3).ToList();
-            if (arWords.Count > 0 && arWords.All(w => qWords.Contains(w))) return true;
-            if (arWords.Any(w => w.Length >= 4 && qWords.Contains(w))) return true;
-            // token overlap, so "whitening" matches "Teeth whitening (tabyeed)"
-            var words = en.Split(new[] { ' ', '(', ')', '/', ',', '-' }, StringSplitOptions.RemoveEmptyEntries)
-                          .Where(w => w.Length >= 4).ToList();
-            return words.Any(w => t.Contains(w));
-        });
+        Service? best = null;
+        var bestScore = 0;
+        var bestTies = 0;
+
+        foreach (var sv in services)
+        {
+            var en = sv.NameEn.ToLowerInvariant().Trim();
+            var arName = (sv.NameAr ?? "").Trim();
+            var score = 0;
+
+            if (en.Length >= 3 && t.Contains(en)) score = 1000 + en.Length;
+            else if (arName.Length >= 2 && t.Contains(arName)) score = 1000 + arName.Length;
+            else
+            {
+                // Arabic name words, with and without "ال": "التبييض" should match "تبييض الأسنان"
+                var arWords = Retrieval.Tokenize(arName).Select(StripArabicArticle).Where(w => w.Length >= 3).ToList();
+                var words = en.Split(new[] { ' ', '(', ')', '/', ',', '-' }, StringSplitOptions.RemoveEmptyEntries)
+                              .Where(w => w.Length >= 4).ToList();
+
+                if (arWords.Count > 0 && arWords.All(qWords.Contains)) score = 500 + arWords.Count;
+                else if (words.Count > 0 && words.All(t.Contains)) score = 500 + words.Count;
+                else
+                {
+                    var hit = words.Count(t.Contains) + arWords.Count(qWords.Contains);
+                    if (hit > 0) score = 100 + hit;
+                }
+            }
+
+            if (score > bestScore) { bestScore = score; best = sv; bestTies = 1; }
+            else if (score == bestScore && score > 0) bestTies++;
+        }
+
+        // A single generic word ("checkup", "consultation") shared by two services is not a match:
+        // return nothing and let the caller show the full price list instead of guessing.
+        if (bestScore < 500 && bestTies > 1) return null;
+        return best;
     }
 
     public static string MyBookingReply(Tenant tenant, Slot slot, string name, bool ar)
@@ -206,7 +242,10 @@ public static class Retrieval
         ["عنوان"] = "address", ["مكان"] = "location", ["فين"] = "where",
         ["رمضان"] = "ramadan", ["جمعة"] = "friday", ["حجز"] = "booking", ["موعد"] = "appointment",
         ["غيار"] = "reschedule", ["الغاء"] = "cancellation", ["سيارة"] = "parking",
-        ["باركنج"] = "parking", ["تقسيط"] = "installments"
+        ["باركنج"] = "parking", ["تقسيط"] = "installments",
+        // English policy words, so "can I cancel my appointment" reaches the booking rules
+        // (the document says "Cancellation", not "cancel").
+        ["cancel"] = "cancellation cancelling", ["reschedul"] = "rescheduling reschedule"
     };
 
     public static string ExpandQuery(string question)

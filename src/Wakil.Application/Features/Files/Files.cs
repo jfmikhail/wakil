@@ -68,6 +68,25 @@ public class ListDocumentsHandler : IRequestHandler<ListDocumentsQuery, List<Doc
             .ToList();
 }
 
+public record ChunkDto(int Ordinal, string Text);
+
+// The stored text of one document, so the owner can see what the agent actually reads.
+public record GetDocumentChunksQuery(Guid TenantId, Guid DocumentId) : IRequest<List<ChunkDto>?>;
+
+public class GetDocumentChunksHandler : IRequestHandler<GetDocumentChunksQuery, List<ChunkDto>?>
+{
+    private readonly IDocumentRepository _documents;
+    public GetDocumentChunksHandler(IDocumentRepository documents) => _documents = documents;
+
+    public async Task<List<ChunkDto>?> Handle(GetDocumentChunksQuery q, CancellationToken ct)
+    {
+        var doc = await _documents.ById(q.TenantId, q.DocumentId, ct);
+        if (doc is null) return null;
+        var chunks = await _documents.ChunksForDocument(doc.Id, ct);
+        return chunks.OrderBy(c => c.Ordinal).Select(c => new ChunkDto(c.Ordinal, c.Text)).ToList();
+    }
+}
+
 public record DeleteDocumentCommand(Guid TenantId, Guid DocumentId) : IRequest<bool>;
 
 public class DeleteDocumentHandler : IRequestHandler<DeleteDocumentCommand, bool>

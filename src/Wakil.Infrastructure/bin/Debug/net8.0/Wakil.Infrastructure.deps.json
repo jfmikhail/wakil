@@ -516,6 +516,7 @@
       "Wakil.Application/1.0.0": {
         "dependencies": {
           "MediatR": "12.4.1",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.2",
           "Wakil.Domain": "1.0.0"
         },
         "runtime": {

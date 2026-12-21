@@ -19,6 +19,11 @@ public class Tenant
     public string? GeminiKey { get; set; }
     public string? WelcomeMessage { get; set; }
 
+    // Last model failure (wrong key, quota, network) so the owner sees it in the dashboard
+    // instead of a silent downgrade. Cleared on the next successful call.
+    public string? GeminiLastError { get; set; }
+    public DateTime? GeminiLastErrorAt { get; set; }
+
     // WhatsApp channel (each business connects its own Kapso project / number).
     public string? WhatsAppPhoneNumberId { get; set; }
     public string? WhatsAppApiKey { get; set; }

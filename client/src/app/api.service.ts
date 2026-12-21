@@ -22,6 +22,7 @@ export class ApiService {
     return firstValueFrom(this.http.post<any>('/api/files', fd));
   }
   deleteFile(id: string) { return firstValueFrom(this.http.delete(`/api/files/${id}`)); }
+  getFileChunks(id: string) { return firstValueFrom(this.http.get<any[]>(`/api/files/${id}/chunks`)); }
 
   listSlots() { return firstValueFrom(this.http.get<any[]>('/api/slots')); }
   addSlot(startsAt: string, label: string, labelEn?: string, labelAr?: string) {

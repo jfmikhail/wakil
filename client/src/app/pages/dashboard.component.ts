@@ -36,7 +36,17 @@ import { ApiService } from '../api.service';
         <p *ngIf="!files.length" class="empty">{{ i18n.t('noFiles') }}</p>
         <div class="row" *ngFor="let f of files">
           <span>📄 {{ f.fileName }} ({{ f.chunkCount }})</span>
-          <button class="ghost" (click)="delFile(f)">{{ i18n.t('delete') }}</button>
+          <span>
+            <button class="ghost" (click)="togglePreview(f)">{{ openId === f.id ? i18n.t('hideText') : i18n.t('viewText') }}</button>
+            <button class="ghost" (click)="delFile(f)">{{ i18n.t('delete') }}</button>
+          </span>
+        </div>
+        <div class="stored" *ngIf="openId && openChunks.length">
+          <p class="hint">{{ i18n.t('storedText') }}</p>
+          <div *ngFor="let c of openChunks">
+            <p class="hint">#{{ c.ordinal + 1 }} — {{ c.text.length }} chars</p>
+            <pre>{{ c.text }}</pre>
+          </div>
         </div>
       </section>
 
@@ -95,8 +105,13 @@ import { ApiService } from '../api.service';
 
       <!-- SETTINGS -->
       <section *ngIf="tab === 'settings'">
+        <p class="error" *ngIf="keyState === 'none'">⚠ {{ i18n.t('noKey') }}</p>
+        <p class="ok" *ngIf="keyState === 'ok'">✓ {{ i18n.t('keyOk') }}</p>
+        <p class="error" *ngIf="keyState === 'bad'">
+          ⚠ {{ i18n.t('keyBad') }}<span *ngIf="keyError">: {{ keyError }}</span>
+        </p>
         <label class="fld">{{ i18n.t('geminiKey') }}</label>
-        <input [(ngModel)]="geminiKey" placeholder="AIza..." />
+        <input type="password" autocomplete="off" [(ngModel)]="geminiKey" placeholder="AIza..." />
         <p class="hint">{{ i18n.t('geminiHint') }}</p>
         <label class="fld">{{ i18n.t('welcomeMsg') }}</label>
         <input [(ngModel)]="welcomeMessage" />
@@ -119,6 +134,7 @@ import { ApiService } from '../api.service';
     .row { display:flex; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-top:10px; }
     .empty { color:var(--muted); text-align:center; padding:32px 0; }
     .error { color:#e5484d; }
+    .ok { color:#2f9e44; }
     .tag { font-style:normal; font-size:12px; background:var(--primary-soft); color:var(--primary); border-radius:10px; padding:2px 8px; }
     .tag.booked { background:#e5484d22; color:#e5484d; }
     .add-slot { display:flex; gap:8px; flex-wrap:wrap; }
@@ -128,6 +144,8 @@ import { ApiService } from '../api.service';
     section input { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); box-sizing:border-box; }
     .btn { margin-top:16px; }
     .thread { margin-top:16px; background:var(--card); border-radius:10px; padding:14px; }
+    .stored { margin-top:12px; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; }
+    .stored pre { direction:ltr; text-align:left; white-space:pre-wrap; word-break:break-word; font-size:12px; margin:6px 0 12px; color:var(--text); max-height:280px; overflow:auto; }
     .msg { background:var(--primary); color:#fff; border-radius:12px; padding:8px 12px; margin:6px 0; max-width:75%; white-space:pre-wrap; }
     .msg.from-customer { background:var(--border); color:var(--text); margin-inline-start:auto; }
   `]
@@ -140,6 +158,9 @@ export class DashboardComponent implements OnInit {
   services: any[] = []; svcEn = ''; svcAr = ''; svcPrice: number | null = null;
   slotLabel = ''; slotLabelEn = ''; slotLabelAr = ''; slotTime = '';
   geminiKey = ''; welcomeMessage = ''; saved = false;
+  settings: any = null;
+  keyState: 'none' | 'ok' | 'bad' = 'none'; keyError = '';
+  openId = ''; openChunks: any[] = [];
   uploading = false; fileError = '';
   origin = window.location.origin;
 
@@ -150,7 +171,9 @@ export class DashboardComponent implements OnInit {
       this.me = await this.api.me();
       await Promise.all([this.loadFiles(), this.loadServices(), this.loadSlots(), this.loadConversations(), this.loadBookings()]);
       const s = await this.api.getSettings();
+      this.settings = s;
       this.welcomeMessage = s.welcomeMessage || '';
+      this.applyKeyState(s);
     } catch {
       this.router.navigate(['/auth']);
     }
@@ -178,7 +201,13 @@ export class DashboardComponent implements OnInit {
     finally { this.uploading = false; e.target.value = ''; }
   }
 
-  async delFile(f: any) { await this.api.deleteFile(f.id); await this.loadFiles(); }
+  async delFile(f: any) { await this.api.deleteFile(f.id); if (this.openId === f.id) { this.openId = ''; this.openChunks = []; } await this.loadFiles(); }
+
+  async togglePreview(f: any) {
+    if (this.openId === f.id) { this.openId = ''; this.openChunks = []; return; }
+    this.openId = f.id;
+    this.openChunks = await this.api.getFileChunks(f.id);
+  }
 
   async addSlot() {
     if (!this.slotTime || (!this.slotLabelAr && !this.slotLabelEn)) return;
@@ -192,9 +221,22 @@ export class DashboardComponent implements OnInit {
 
   async openConv(c: any) { this.messages = await this.api.getMessages(c.id); }
 
+  applyKeyState(s: any) {
+    if (!s || !s.hasGeminiKey) { this.keyState = 'none'; this.keyError = ''; return; }
+    if (s.geminiLastError) { this.keyState = 'bad'; this.keyError = s.geminiLastError; return; }
+    this.keyState = 'ok'; this.keyError = '';
+  }
+
   async saveSettings() {
-    await this.api.saveSettings(this.geminiKey, this.welcomeMessage);
+    const res: any = await this.api.saveSettings(this.geminiKey, this.welcomeMessage);
     this.geminiKey = ''; this.saved = true;
+    this.settings = await this.api.getSettings();
+    if (res && res.keyChecked) {
+      this.keyState = res.keyOk ? 'ok' : 'bad';
+      this.keyError = res.keyOk ? '' : (res.error || '');
+    } else {
+      this.applyKeyState(this.settings);
+    }
     setTimeout(() => this.saved = false, 2000);
   }
 

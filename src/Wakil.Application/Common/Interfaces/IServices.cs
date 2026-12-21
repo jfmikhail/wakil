@@ -8,9 +8,15 @@ public interface IPdfTextExtractor
     List<string> Chunk(string text, int maxLen = 800);
 }
 
+// The model either answers, or it fails with a reason the owner can be shown.
+public record GeminiResult(string? Text, string? Error)
+{
+    public bool Ok => !string.IsNullOrWhiteSpace(Text);
+}
+
 public interface IGeminiClient
 {
-    Task<string?> GenerateAsync(string apiKey, string systemPrompt, string userPrompt, CancellationToken ct = default);
+    Task<GeminiResult> GenerateAsync(string apiKey, string systemPrompt, string userPrompt, CancellationToken ct = default);
 }
 
 public interface IPasswordHasher
