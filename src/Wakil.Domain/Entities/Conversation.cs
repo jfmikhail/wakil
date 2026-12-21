@@ -8,6 +8,12 @@ public class Conversation
     public Guid? PendingSlotId { get; set; }
     public bool OfferedSlots { get; set; }
     public bool PreferArabic { get; set; }
+
+    // "web" for the public chat link, "whatsapp" for the WhatsApp channel.
+    public string Channel { get; set; } = "web";
+    // WhatsApp sender phone number (digits, no plus) when Channel == "whatsapp".
+    public string? ExternalContact { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 

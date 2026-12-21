@@ -18,3 +18,16 @@ public interface IPasswordHasher
     string Hash(string password);
     bool Verify(string password, string hash);
 }
+
+// Sends a WhatsApp text message through Kapso (a WhatsApp Cloud API provider).
+public interface IWhatsAppSender
+{
+    Task<bool> SendTextAsync(string phoneNumberId, string apiKey, string to, string text, CancellationToken ct = default);
+}
+
+// Project-wide fallbacks used when a tenant has not connected its own credentials yet.
+public interface IAgentOptions
+{
+    string? DefaultGeminiKey { get; }
+    string? DefaultWhatsAppApiKey { get; }
+}

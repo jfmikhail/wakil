@@ -15,6 +15,7 @@ public interface ITenantRepository
     Task<Tenant?> ById(Guid id, CancellationToken ct = default);
     Task<Tenant?> ByEmail(string email, CancellationToken ct = default);
     Task<Tenant?> BySlug(string slug, CancellationToken ct = default);
+    Task<Tenant?> ByWhatsAppNumber(string phoneNumberId, CancellationToken ct = default);
     Task<bool> SlugExists(string slug, CancellationToken ct = default);
     void Add(Tenant tenant);
 }
@@ -43,6 +44,7 @@ public interface ISlotRepository
 public interface IConversationRepository
 {
     Task<Conversation?> ById(Guid tenantId, Guid id, CancellationToken ct = default);
+    Task<Conversation?> ByContact(Guid tenantId, string channel, string contact, CancellationToken ct = default);
     Task<List<Conversation>> List(Guid tenantId, int take = 100, CancellationToken ct = default);
     void Add(Conversation conversation);
     void AddMessage(Message message);

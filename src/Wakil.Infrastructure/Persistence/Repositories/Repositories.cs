@@ -19,6 +19,9 @@ public class TenantRepository : ITenantRepository
     public Task<Tenant?> BySlug(string slug, CancellationToken ct = default) =>
         _db.Tenants.FirstOrDefaultAsync(t => t.Slug == slug, ct);
 
+    public Task<Tenant?> ByWhatsAppNumber(string phoneNumberId, CancellationToken ct = default) =>
+        _db.Tenants.FirstOrDefaultAsync(t => t.WhatsAppPhoneNumberId == phoneNumberId, ct);
+
     public Task<bool> SlugExists(string slug, CancellationToken ct = default) =>
         _db.Tenants.AnyAsync(t => t.Slug == slug, ct);
 
@@ -80,6 +83,10 @@ public class ConversationRepository : IConversationRepository
 
     public Task<Conversation?> ById(Guid tenantId, Guid id, CancellationToken ct = default) =>
         _db.Conversations.FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId, ct);
+
+    public Task<Conversation?> ByContact(Guid tenantId, string channel, string contact, CancellationToken ct = default) =>
+        _db.Conversations.Where(c => c.TenantId == tenantId && c.Channel == channel && c.ExternalContact == contact)
+            .OrderByDescending(c => c.CreatedAt).FirstOrDefaultAsync(ct);
 
     public Task<List<Conversation>> List(Guid tenantId, int take = 100, CancellationToken ct = default) =>
         _db.Conversations.Where(c => c.TenantId == tenantId)

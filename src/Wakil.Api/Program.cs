@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -9,6 +12,7 @@ using Wakil.Application.Features.Files;
 using Wakil.Application.Features.Public;
 using Wakil.Application.Features.Settings;
 using Wakil.Application.Features.Slots;
+using Wakil.Application.Features.WhatsApp;
 using Wakil.Infrastructure;
 using Wakil.Infrastructure.Persistence;
 
@@ -36,6 +40,28 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.EnsureCreated();
+
+    // EnsureCreated does not evolve an existing database, so add the WhatsApp columns
+    // idempotently on Postgres. (A real deployment would use EF migrations.)
+    if (db.Database.IsNpgsql())
+    {
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"WhatsAppPhoneNumberId\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"WhatsAppApiKey\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"Channel\" text NOT NULL DEFAULT 'web'");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"ExternalContact\" text NULL");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Tenants_WhatsAppPhoneNumberId\" ON \"Tenants\" (\"WhatsAppPhoneNumberId\")");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Conversations_Tenant_Channel_Contact\" ON \"Conversations\" (\"TenantId\", \"Channel\", \"ExternalContact\")");
+    }
+
+    // Demo wiring: bind the Kapso sandbox number to the demo tenant once.
+    var sandboxNumberId = app.Configuration["Kapso:SandboxPhoneNumberId"];
+    var demoTenantSlug = app.Configuration["Kapso:DemoTenantSlug"];
+    if (!string.IsNullOrWhiteSpace(sandboxNumberId) && !string.IsNullOrWhiteSpace(demoTenantSlug))
+    {
+        db.Database.ExecuteSqlRaw(
+            "UPDATE \"Tenants\" SET \"WhatsAppPhoneNumberId\" = {0} WHERE \"Slug\" = {1} AND (\"WhatsAppPhoneNumberId\" IS NULL OR \"WhatsAppPhoneNumberId\" = '')",
+            sandboxNumberId!, demoTenantSlug!);
+    }
 }
 
 app.UseDefaultFiles();
@@ -124,6 +150,84 @@ pub.MapPost("/{slug}/chat", async (string slug, ChatRequest req, IMediator med) 
     if (string.IsNullOrWhiteSpace(req.Text)) return Results.BadRequest(new { error = "Empty message" });
     var reply = await med.Send(new SendCustomerMessageCommand(slug, req.ConversationId, req.Text));
     return reply is null ? Results.NotFound() : Results.Ok(reply);
+});
+
+
+// --- WhatsApp channel: Kapso webhook -------------------------------------
+// Kapso posts each WhatsApp event here (X-Webhook-Event: whatsapp.message.received),
+// signed with HMAC-SHA256 over the raw body using the webhook secret.
+app.MapPost("/api/whatsapp/kapso", async (HttpContext ctx, IMediator med, IConfiguration cfg) =>
+{
+    using var ms = new MemoryStream();
+    await ctx.Request.Body.CopyToAsync(ms);
+    var raw = ms.ToArray();
+
+    var secret = cfg["Kapso:WebhookSecret"];
+    if (!string.IsNullOrWhiteSpace(secret))
+    {
+        var sig = ctx.Request.Headers["X-Webhook-Signature"].ToString().Trim().ToLowerInvariant();
+        var expected = Convert.ToHexString(
+            HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), raw)).ToLowerInvariant();
+        if (sig.Length != expected.Length ||
+            !CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(sig), Encoding.UTF8.GetBytes(expected)))
+        {
+            return Results.Unauthorized();
+        }
+    }
+
+    var eventName = ctx.Request.Headers["X-Webhook-Event"].ToString();
+    if (eventName.Length > 0 && eventName != "whatsapp.message.received")
+        return Results.Ok(new { received = true, handled = 0 });
+
+    using var doc = JsonDocument.Parse(raw);
+    var root = doc.RootElement;
+
+    var items = new List<JsonElement>();
+    if (root.TryGetProperty("batch", out var batch) && batch.ValueKind == JsonValueKind.True &&
+        root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+    {
+        items.AddRange(data.EnumerateArray());
+    }
+    else
+    {
+        items.Add(root);
+    }
+
+    var handled = 0;
+    foreach (var item in items)
+    {
+        if (!item.TryGetProperty("message", out var message)) continue;
+
+        var inbound = message.TryGetProperty("kapso", out var kapso)
+                      && kapso.TryGetProperty("direction", out var direction)
+                      && direction.GetString() == "inbound";
+        if (!inbound) continue;
+
+        var type = message.TryGetProperty("type", out var t) ? t.GetString() : null;
+        string? text = null;
+        if (type == "text" && message.TryGetProperty("text", out var textNode)
+            && textNode.TryGetProperty("body", out var body))
+            text = body.GetString();
+        else if (type == "button" && message.TryGetProperty("button", out var buttonNode)
+                 && buttonNode.TryGetProperty("text", out var buttonText))
+            text = buttonText.GetString();
+        if (string.IsNullOrWhiteSpace(text)) continue;
+
+        var from = message.TryGetProperty("from", out var fromNode) ? fromNode.GetString() : null;
+        var phoneNumberId = item.TryGetProperty("phone_number_id", out var pnid) ? pnid.GetString() : null;
+        if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(phoneNumberId)) continue;
+
+        string? contactName = null;
+        if (item.TryGetProperty("conversation", out var conversation)
+            && conversation.TryGetProperty("contact_name", out var cn))
+            contactName = cn.GetString();
+
+        var ok = await med.Send(new HandleInboundWhatsAppCommand(phoneNumberId!, from!, contactName, text!));
+        if (ok) handled++;
+    }
+
+    return Results.Ok(new { received = true, handled });
 });
 
 app.MapFallbackToFile("index.html");

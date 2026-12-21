@@ -18,5 +18,10 @@ public class Tenant
     public string PasswordHash { get; set; } = "";
     public string? GeminiKey { get; set; }
     public string? WelcomeMessage { get; set; }
+
+    // WhatsApp channel (each business connects its own Kapso project / number).
+    public string? WhatsAppPhoneNumberId { get; set; }
+    public string? WhatsAppApiKey { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

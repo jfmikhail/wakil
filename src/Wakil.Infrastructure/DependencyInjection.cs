@@ -33,6 +33,9 @@ public static class DependencyInjection
         services.AddSingleton<IPdfTextExtractor, PdfTextExtractor>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IGeminiClient, GeminiClient>();
+        services.AddSingleton<IWhatsAppSender, KapsoWhatsAppSender>();
+        services.AddSingleton<IAgentOptions, AgentOptions>();
+        services.AddScoped<Wakil.Application.Services.AgentConversation>();
 
         return services;
     }
