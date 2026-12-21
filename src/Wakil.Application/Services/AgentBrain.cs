@@ -102,15 +102,24 @@ public static class AgentBrain
         return ar ? $"{name} في {tenant.Name}: {amount}." : $"{name} at {tenant.Name}: {amount}.";
     }
 
+    private static string StripArabicArticle(string w) =>
+        w.StartsWith("ال") && w.Length > 3 ? w[2..] : w;
+
     // Does the message name one of the catalog services? Matches either language's name.
     public static Service? MatchService(string text, List<Service> services)
     {
         var t = text.ToLowerInvariant();
+        var qWords = Retrieval.Tokenize(text).Select(StripArabicArticle).ToHashSet();
         return services.FirstOrDefault(sv =>
         {
             var en = sv.NameEn.ToLowerInvariant();
             if (en.Length >= 3 && t.Contains(en)) return true;
             if (!string.IsNullOrWhiteSpace(sv.NameAr) && t.Contains(sv.NameAr)) return true;
+
+            // Arabic name words, with and without "ال": "التبييض" should match "تبييض الأسنان"
+            var arWords = Retrieval.Tokenize(sv.NameAr).Select(StripArabicArticle).Where(w => w.Length >= 3).ToList();
+            if (arWords.Count > 0 && arWords.All(w => qWords.Contains(w))) return true;
+            if (arWords.Any(w => w.Length >= 4 && qWords.Contains(w))) return true;
             // token overlap, so "whitening" matches "Teeth whitening (tabyeed)"
             var words = en.Split(new[] { ' ', '(', ')', '/', ',', '-' }, StringSplitOptions.RemoveEmptyEntries)
                           .Where(w => w.Length >= 4).ToList();
@@ -159,7 +168,8 @@ public static class Retrieval
         ["اسعار"] = "price prices", ["أسعار"] = "price prices", ["سعر"] = "price",
         ["بكام"] = "price", ["كام"] = "price how much", ["بكم"] = "price",
         ["مواعيد"] = "hours times", ["ساعات"] = "hours", ["العمل"] = "working",
-        ["مفتوح"] = "open", ["مقفول"] = "closed", ["بتقفلوا"] = "close",
+        ["مفتوح"] = "open", ["مقفول"] = "closed", ["بتقفلوا"] = "closed close closing",
+        ["تقفلوا"] = "closed close", ["بتفتحوا"] = "open opens", ["امتى"] = "when time hours",
         ["دكتور"] = "doctor", ["دكاترة"] = "doctors", ["طبيب"] = "doctor", ["أطباء"] = "doctors",
         ["تخصص"] = "specialty", ["تبييض"] = "whitening", ["تنظيف"] = "cleaning",
         ["كشف"] = "checkup", ["حشو"] = "filling", ["خلع"] = "extraction",
