@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Configuration;
 using Wakil.Application.Common.Interfaces;
 
 namespace Wakil.Infrastructure.Services;
@@ -7,8 +8,14 @@ namespace Wakil.Infrastructure.Services;
 public class GeminiClient : IGeminiClient
 {
     private readonly IHttpClientFactory _httpFactory;
+    private readonly string _model;
 
-    public GeminiClient(IHttpClientFactory httpFactory) => _httpFactory = httpFactory;
+    public GeminiClient(IHttpClientFactory httpFactory, IConfiguration config)
+    {
+        _httpFactory = httpFactory;
+        // Google retires model names; keep this overridable without a rebuild.
+        _model = config["Gemini:Model"] ?? "gemini-flash-latest";
+    }
 
     public async Task<string?> GenerateAsync(string apiKey, string systemPrompt, string userPrompt,
         CancellationToken ct = default)
@@ -16,7 +23,7 @@ public class GeminiClient : IGeminiClient
         try
         {
             var http = _httpFactory.CreateClient();
-            var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={apiKey}";
+            var url = $"https://generativelanguage.googleapis.com/v1beta/models/{_model}:generateContent?key={apiKey}";
             var payload = new
             {
                 system_instruction = new { parts = new[] { new { text = systemPrompt } } },
