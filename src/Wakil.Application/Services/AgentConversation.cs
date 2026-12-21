@@ -26,9 +26,12 @@ public class AgentConversation
 
     public async Task<string> ReplyAsync(Tenant tenant, Conversation conv, string text, CancellationToken ct)
     {
+        // Answer in the language the customer is writing now, and follow them when they switch.
+        // Messages with no letters (a slot number, digits) keep the previous language.
         var ar = text.Any(c => c >= '\u0600' && c <= '\u06FF');
-        if (ar) conv.PreferArabic = true;
-        var useAr = ar || conv.PreferArabic;
+        var hasLetters = text.Any(char.IsLetter);
+        if (hasLetters) conv.PreferArabic = ar;
+        var useAr = conv.PreferArabic;
 
         var freeSlots = await _slots.FreeForTenant(tenant.Id, ct);
         var trimmed = text.Trim();
@@ -105,9 +108,14 @@ public class AgentConversation
         if (!string.IsNullOrWhiteSpace(key))
         {
             var context = string.Join("\n---\n", hits.Select(h => h.chunk.Text));
+            var language = useAr
+                ? "Reply in Egyptian Arabic even though the context below is in English: translate it. " +
+                  "Write prices naturally in Arabic, for example 2500 جنيه instead of 2500 EGP. " +
+                  "Write doctor and service names the way an Egyptian clinic would say them."
+                : "Reply in English. Write prices in EGP.";
             var system = $"""
                 You are the customer-service assistant of {tenant.Name}.
-                Answer ONLY from the context below, in the customer's language (Egyptian Arabic is fine).
+                Answer ONLY from the context below. {language}
                 Be brief and helpful. If the answer is not in the context, say you will pass it to the team.
                 Context:
                 {context}
