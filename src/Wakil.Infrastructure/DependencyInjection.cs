@@ -12,12 +12,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
-        var pg = config.GetConnectionString("DefaultConnection");
+        var pg = NormalizeConnectionString(config.GetConnectionString("DefaultConnection"));
+        Console.WriteLine($"[db] using {(string.IsNullOrWhiteSpace(pg) ? "SQLite (dev)" : "PostgreSQL")}");
 
-        // Startup diagnostic (no secret): shape of the configured connection string.
-        var connKeys = string.Join(",", Environment.GetEnvironmentVariables().Keys.Cast<string>()
-            .Where(k => k.Contains("CONN", StringComparison.OrdinalIgnoreCase)));
-        Console.WriteLine($"[db] env conn keys=[{connKeys}] len={pg?.Length ?? -1} hex={(pg is null ? "null" : Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(pg[..Math.Min(14, pg.Length)])))}");
         services.AddDbContext<AppDbContext>(opt =>
         {
             if (!string.IsNullOrWhiteSpace(pg))
@@ -43,5 +40,20 @@ public static class DependencyInjection
         services.AddScoped<Wakil.Application.Services.AgentConversation>();
 
         return services;
+    }
+
+    // Render (and most hosts) hand out a postgres:// URI; Npgsql wants key=value pairs.
+    private static string? NormalizeConnectionString(string? cs)
+    {
+        if (string.IsNullOrWhiteSpace(cs)) return cs;
+        if (!cs.StartsWith("postgres://") && !cs.StartsWith("postgresql://")) return cs;
+
+        var uri = new Uri(cs);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var database = uri.AbsolutePath.TrimStart('/');
+        var port = uri.Port > 0 ? uri.Port : 5432;
+        var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "";
+
+        return $"Host={uri.Host};Port={port};Database={database};Username={userInfo[0]};Password={password};SSL Mode=Prefer;Trust Server Certificate=true";
     }
 }
