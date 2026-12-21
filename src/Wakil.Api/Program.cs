@@ -53,14 +53,45 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Conversations_Tenant_Channel_Contact\" ON \"Conversations\" (\"TenantId\", \"Channel\", \"ExternalContact\")");
     }
 
-    // Demo wiring: bind the Kapso sandbox number to the demo tenant once.
+    // Demo wiring: make sure the demo business exists, has bookable slots, and is
+    // bound to the Kapso WhatsApp number. Idempotent, safe to run on every start.
     var sandboxNumberId = app.Configuration["Kapso:SandboxPhoneNumberId"];
     var demoTenantSlug = app.Configuration["Kapso:DemoTenantSlug"];
-    if (!string.IsNullOrWhiteSpace(sandboxNumberId) && !string.IsNullOrWhiteSpace(demoTenantSlug))
+    if (!string.IsNullOrWhiteSpace(demoTenantSlug))
     {
-        db.Database.ExecuteSqlRaw(
-            "UPDATE \"Tenants\" SET \"WhatsAppPhoneNumberId\" = {0} WHERE \"Slug\" = {1} AND (\"WhatsAppPhoneNumberId\" IS NULL OR \"WhatsAppPhoneNumberId\" = '')",
-            sandboxNumberId!, demoTenantSlug!);
+        var demo = db.Tenants.FirstOrDefault(t => t.Slug == demoTenantSlug);
+        if (demo is null)
+        {
+            var hasher = scope.ServiceProvider.GetRequiredService<Wakil.Application.Common.Interfaces.IPasswordHasher>();
+            demo = new Wakil.Domain.Entities.Tenant
+            {
+                Name = "Smile Clinic",
+                Slug = demoTenantSlug!,
+                Type = Wakil.Domain.Entities.BusinessType.Clinic,
+                Email = "demo2@smile-clinic.com",
+                PasswordHash = hasher.Hash("demo123456"),
+                WelcomeMessage = "أهلاً بك في Smile Clinic. اسألني عن الخدمات والأسعار أو احجز ميعاد."
+            };
+            db.Tenants.Add(demo);
+            db.SaveChanges();
+            Console.WriteLine($"[demo] seeded tenant {demo.Slug}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(sandboxNumberId) && demo.WhatsAppPhoneNumberId != sandboxNumberId)
+        {
+            demo.WhatsAppPhoneNumberId = sandboxNumberId;
+            db.SaveChanges();
+            Console.WriteLine($"[demo] bound WhatsApp number {sandboxNumberId} to {demo.Slug}");
+        }
+
+        if (!db.Slots.Any(s => s.TenantId == demo.Id))
+        {
+            var start = DateTime.UtcNow.Date.AddDays(1).AddHours(9);
+            db.Slots.Add(new Wakil.Domain.Entities.Slot { TenantId = demo.Id, StartsAt = start, Label = "تنظيف الأسنان" });
+            db.Slots.Add(new Wakil.Domain.Entities.Slot { TenantId = demo.Id, StartsAt = start.AddHours(2), Label = "كشف عام" });
+            db.SaveChanges();
+            Console.WriteLine("[demo] seeded two slots");
+        }
     }
 }
 
