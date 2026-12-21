@@ -52,6 +52,14 @@ public interface IConversationRepository
     Task<List<Message>> Messages(Guid conversationId, CancellationToken ct = default);
 }
 
+public interface IServiceRepository
+{
+    Task<List<Service>> List(Guid tenantId, CancellationToken ct = default);
+    Task<Service?> ById(Guid tenantId, Guid id, CancellationToken ct = default);
+    void Add(Service service);
+    void Remove(Service service);
+}
+
 public interface IBookingRepository
 {
     void Add(Booking booking);

@@ -54,6 +54,23 @@ import { ApiService } from '../api.service';
         </div>
       </section>
 
+      <!-- SERVICES -->
+      <section *ngIf="tab === 'services'">
+        <div class="add-slot">
+          <input [(ngModel)]="svcEn" [placeholder]="i18n.t('serviceNameEn')" />
+          <input [(ngModel)]="svcAr" [placeholder]="i18n.t('serviceNameAr')" />
+          <input [(ngModel)]="svcPrice" type="number" [placeholder]="i18n.t('servicePrice')" />
+          <button class="btn primary" (click)="addService()">{{ i18n.t('addService') }}</button>
+        </div>
+        <p class="hint">{{ i18n.t('servicesHint') }}</p>
+        <p *ngIf="!services.length" class="empty">{{ i18n.t('noServices') }}</p>
+        <div class="row" *ngFor="let s of services">
+          <span>{{ s.nameAr }} / {{ s.nameEn }}</span>
+          <span><strong>{{ s.priceEgp }}</strong> {{ i18n.lang === 'ar' ? 'جنيه' : 'EGP' }}</span>
+          <button class="ghost" (click)="delService(s)">{{ i18n.t('delete') }}</button>
+        </div>
+      </section>
+
       <!-- CONVERSATIONS -->
       <section *ngIf="tab === 'conversations'">
         <p *ngIf="!conversations.length" class="empty">{{ i18n.t('noConversations') }}</p>
@@ -117,8 +134,9 @@ import { ApiService } from '../api.service';
 export class DashboardComponent implements OnInit {
   me: any = null;
   tab = 'files';
-  tabs = ['files', 'slots', 'conversations', 'bookings', 'settings'];
+  tabs = ['files', 'services', 'slots', 'conversations', 'bookings', 'settings'];
   files: any[] = []; slots: any[] = []; conversations: any[] = []; bookings: any[] = []; messages: any[] = [];
+  services: any[] = []; svcEn = ''; svcAr = ''; svcPrice: number | null = null;
   slotLabel = ''; slotTime = '';
   geminiKey = ''; welcomeMessage = ''; saved = false;
   uploading = false; fileError = '';
@@ -129,7 +147,7 @@ export class DashboardComponent implements OnInit {
   async ngOnInit() {
     try {
       this.me = await this.api.me();
-      await Promise.all([this.loadFiles(), this.loadSlots(), this.loadConversations(), this.loadBookings()]);
+      await Promise.all([this.loadFiles(), this.loadServices(), this.loadSlots(), this.loadConversations(), this.loadBookings()]);
       const s = await this.api.getSettings();
       this.welcomeMessage = s.welcomeMessage || '';
     } catch {
@@ -138,6 +156,14 @@ export class DashboardComponent implements OnInit {
   }
 
   async loadFiles() { this.files = await this.api.listFiles(); }
+  async loadServices() { this.services = await this.api.listServices(); }
+  async addService() {
+    if (!this.svcEn && !this.svcAr) return;
+    await this.api.addService(this.svcEn, this.svcAr, this.svcPrice || 0);
+    this.svcEn = ''; this.svcAr = ''; this.svcPrice = null;
+    await this.loadServices();
+  }
+  async delService(s: any) { await this.api.deleteService(s.id); await this.loadServices(); }
   async loadSlots() { this.slots = await this.api.listSlots(); }
   async loadConversations() { this.conversations = await this.api.listConversations(); }
   async loadBookings() { this.bookings = await this.api.listBookings(); }

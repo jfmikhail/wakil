@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<ISlotRepository, SlotRepository>();
         services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IServiceRepository, ServiceRepository>();
 
         services.AddSingleton<IPdfTextExtractor, PdfTextExtractor>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();

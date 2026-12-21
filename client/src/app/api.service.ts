@@ -29,6 +29,12 @@ export class ApiService {
   }
   deleteSlot(id: string) { return firstValueFrom(this.http.delete(`/api/slots/${id}`)); }
 
+  listServices() { return firstValueFrom(this.http.get<any[]>('/api/services')); }
+  addService(nameEn: string, nameAr: string, priceEgp: number) {
+    return firstValueFrom(this.http.post<any>('/api/services', { nameEn, nameAr, priceEgp }));
+  }
+  deleteService(id: string) { return firstValueFrom(this.http.delete(`/api/services/${id}`)); }
+
   listConversations() { return firstValueFrom(this.http.get<any[]>('/api/conversations')); }
   getMessages(id: string) { return firstValueFrom(this.http.get<any[]>(`/api/conversations/${id}/messages`)); }
   listBookings() { return firstValueFrom(this.http.get<any[]>('/api/bookings')); }

@@ -105,6 +105,23 @@ public class ConversationRepository : IConversationRepository
             .OrderBy(m => m.Ts).ToListAsync(ct);
 }
 
+public class ServiceRepository : IServiceRepository
+{
+    private readonly AppDbContext _db;
+    public ServiceRepository(AppDbContext db) => _db = db;
+
+    public Task<List<Service>> List(Guid tenantId, CancellationToken ct = default) =>
+        _db.Services.Where(s => s.TenantId == tenantId)
+            .OrderBy(s => s.SortOrder).ThenBy(s => s.NameEn).ToListAsync(ct);
+
+    public Task<Service?> ById(Guid tenantId, Guid id, CancellationToken ct = default) =>
+        _db.Services.FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId, ct);
+
+    public void Add(Service service) => _db.Services.Add(service);
+
+    public void Remove(Service service) => _db.Services.Remove(service);
+}
+
 public class BookingRepository : IBookingRepository
 {
     private readonly AppDbContext _db;

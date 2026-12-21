@@ -13,10 +13,13 @@ public class AgentConversation
     private readonly IBookingRepository _bookings;
     private readonly IGeminiClient _gemini;
     private readonly IAgentOptions _options;
+    private readonly IServiceRepository _services;
 
     public AgentConversation(ISlotRepository slots, IDocumentRepository documents,
-        IBookingRepository bookings, IGeminiClient gemini, IAgentOptions options)
+        IBookingRepository bookings, IGeminiClient gemini, IAgentOptions options,
+        IServiceRepository services)
     {
+        _services = services;
         _slots = slots;
         _documents = documents;
         _bookings = bookings;
@@ -85,6 +88,17 @@ public class AgentConversation
             && await _slots.ById(tenant.Id, booking.SlotId, ct) is { } booked)
         {
             return AgentBrain.MyBookingReply(tenant, booked, booking.CustomerName, useAr);
+        }
+
+        // 2c. Price question: answered from the service catalog, never from document search,
+        // so it is correct in Arabic and English however the customer phrases it.
+        if (AgentBrain.WantsPrices(trimmed))
+        {
+            var catalog = await _services.List(tenant.Id, ct);
+            if (AgentBrain.MatchService(trimmed, catalog) is { } one)
+                return AgentBrain.ServicePriceReply(tenant, one, useAr);
+            if (catalog.Count > 0)
+                return AgentBrain.PricesListReply(tenant, catalog, useAr);
         }
 
         // 3. Wants to see slots / book?

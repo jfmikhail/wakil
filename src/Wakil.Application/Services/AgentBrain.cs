@@ -69,6 +69,55 @@ public static class AgentBrain
 
     public static bool AsksWhen(string text) => WhenRe.IsMatch(text);
 
+    private static readonly Regex PriceRe = new(
+        @"(اسعار|أسعار|السعر|سعر|بكام|كام|بكم|price|prices|cost|costs|how much|fees?|rate)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static bool WantsPrices(string text) => PriceRe.IsMatch(text);
+
+    private static string Price(decimal v) => v == Math.Floor(v) ? ((long)v).ToString() : v.ToString("0.##");
+
+    public static string PricesListReply(Tenant tenant, List<Service> services, bool ar)
+    {
+        if (services.Count == 0)
+            return ar ? "مفيش أسعار متسجلة دلوقتي، هحوّل سؤالك للفريق."
+                      : "No prices are set up yet, I'll pass this to the team.";
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(ar ? $"أسعار {tenant.Name}:" : $"{tenant.Name} prices:");
+        for (var i = 0; i < services.Count; i++)
+        {
+            var sv = services[i];
+            var name = ar ? (string.IsNullOrWhiteSpace(sv.NameAr) ? sv.NameEn : sv.NameAr) : sv.NameEn;
+            var amount = ar ? $"{Price(sv.PriceEgp)} جنيه" : $"{Price(sv.PriceEgp)} EGP";
+            sb.AppendLine($"{i + 1}. {name} — {amount}");
+        }
+        sb.Append(ar ? "لو عايز تحجز، ابعت كلمة حجز." : "If you want to book, just say book.");
+        return sb.ToString();
+    }
+
+    public static string ServicePriceReply(Tenant tenant, Service sv, bool ar)
+    {
+        var name = ar ? (string.IsNullOrWhiteSpace(sv.NameAr) ? sv.NameEn : sv.NameAr) : sv.NameEn;
+        var amount = ar ? $"{Price(sv.PriceEgp)} جنيه" : $"{Price(sv.PriceEgp)} EGP";
+        return ar ? $"{name} في {tenant.Name}: {amount}." : $"{name} at {tenant.Name}: {amount}.";
+    }
+
+    // Does the message name one of the catalog services? Matches either language's name.
+    public static Service? MatchService(string text, List<Service> services)
+    {
+        var t = text.ToLowerInvariant();
+        return services.FirstOrDefault(sv =>
+        {
+            var en = sv.NameEn.ToLowerInvariant();
+            if (en.Length >= 3 && t.Contains(en)) return true;
+            if (!string.IsNullOrWhiteSpace(sv.NameAr) && t.Contains(sv.NameAr)) return true;
+            // token overlap, so "whitening" matches "Teeth whitening (tabyeed)"
+            var words = en.Split(new[] { ' ', '(', ')', '/', ',', '-' }, StringSplitOptions.RemoveEmptyEntries)
+                          .Where(w => w.Length >= 4).ToList();
+            return words.Any(w => t.Contains(w));
+        });
+    }
+
     public static string MyBookingReply(Tenant tenant, Slot slot, string name, bool ar)
     {
         var when = slot.StartsAt.ToString("dddd d MMMM, h:mm tt");
@@ -103,9 +152,37 @@ public static class Retrieval
     public static HashSet<string> Tokenize(string text) =>
         TokenSplitter.Split(text.ToLowerInvariant()).Where(t => t.Length >= 2).ToHashSet();
 
+    // Small Arabic→English glossary: enough to let an Arabic question reach English
+    // documents. The reply language is decided separately, from the customer's message.
+    private static readonly Dictionary<string, string> Glossary = new()
+    {
+        ["اسعار"] = "price prices", ["أسعار"] = "price prices", ["سعر"] = "price",
+        ["بكام"] = "price", ["كام"] = "price how much", ["بكم"] = "price",
+        ["مواعيد"] = "hours times", ["ساعات"] = "hours", ["العمل"] = "working",
+        ["مفتوح"] = "open", ["مقفول"] = "closed", ["بتقفلوا"] = "close",
+        ["دكتور"] = "doctor", ["دكاترة"] = "doctors", ["طبيب"] = "doctor", ["أطباء"] = "doctors",
+        ["تخصص"] = "specialty", ["تبييض"] = "whitening", ["تنظيف"] = "cleaning",
+        ["كشف"] = "checkup", ["حشو"] = "filling", ["خلع"] = "extraction",
+        ["تقويم"] = "braces", ["أسنان"] = "dental teeth", ["اطفال"] = "children",
+        ["تأمين"] = "insurance", ["دفع"] = "payment", ["فيزا"] = "card",
+        ["عنوان"] = "address", ["مكان"] = "location", ["فين"] = "where",
+        ["رمضان"] = "ramadan", ["جمعة"] = "friday", ["حجز"] = "booking", ["موعد"] = "appointment",
+        ["غيار"] = "reschedule", ["الغاء"] = "cancellation", ["سيارة"] = "parking",
+        ["باركنج"] = "parking", ["تقسيط"] = "installments"
+    };
+
+    public static string ExpandQuery(string question)
+    {
+        var extra = new List<string>();
+        foreach (var (ar, en) in Glossary)
+            if (question.Contains(ar, StringComparison.OrdinalIgnoreCase))
+                extra.Add(en);
+        return extra.Count == 0 ? question : question + " " + string.Join(' ', extra);
+    }
+
     public static List<(Chunk chunk, int score)> Search(string question, List<Chunk> chunks, int topN = 3)
     {
-        var qTokens = Tokenize(question);
+        var qTokens = Tokenize(ExpandQuery(question));
         if (qTokens.Count == 0) return new();
         var scored = new List<(Chunk, int)>();
         foreach (var c in chunks)

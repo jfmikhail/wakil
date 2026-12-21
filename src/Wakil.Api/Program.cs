@@ -10,6 +10,7 @@ using Wakil.Application.Features.Auth;
 using Wakil.Application.Features.Dashboard;
 using Wakil.Application.Features.Files;
 using Wakil.Application.Features.Public;
+using Wakil.Application.Features.Services;
 using Wakil.Application.Features.Settings;
 using Wakil.Application.Features.Slots;
 using Wakil.Application.Features.WhatsApp;
@@ -50,6 +51,8 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"Channel\" text NOT NULL DEFAULT 'web'");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"ExternalContact\" text NULL");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Tenants_WhatsAppPhoneNumberId\" ON \"Tenants\" (\"WhatsAppPhoneNumberId\")");
+        db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"Services\" (\"Id\" uuid PRIMARY KEY, \"TenantId\" uuid NOT NULL, \"NameEn\" text NOT NULL DEFAULT '', \"NameAr\" text NOT NULL DEFAULT '', \"PriceEgp\" numeric NOT NULL DEFAULT 0, \"SortOrder\" integer NOT NULL DEFAULT 0, \"CreatedAt\" timestamp with time zone NOT NULL DEFAULT now())");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Services_TenantId\" ON \"Services\" (\"TenantId\")");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Conversations_Tenant_Channel_Contact\" ON \"Conversations\" (\"TenantId\", \"Channel\", \"ExternalContact\")");
     }
 
@@ -82,6 +85,30 @@ using (var scope = app.Services.CreateScope())
             demo.WhatsAppPhoneNumberId = sandboxNumberId;
             db.SaveChanges();
             Console.WriteLine($"[demo] bound WhatsApp number {sandboxNumberId} to {demo.Slug}");
+        }
+
+        if (!db.Services.Any(s => s.TenantId == demo.Id))
+        {
+            var catalog = new (string en, string ar, decimal price)[]
+            {
+                ("Dental cleaning", "تنظيف الأسنان", 600m),
+                ("General checkup", "كشف عام", 300m),
+                ("Teeth whitening", "تبييض الأسنان", 2500m),
+                ("Root canal", "حشو العصب", 1800m),
+                ("Tooth extraction", "خلع ضرس", 500m),
+                ("Dental filling", "حشو الأسنان", 700m),
+                ("Braces consultation", "استشارة تقويم", 250m),
+                ("Child checkup", "كشف أطفال", 200m),
+                ("X-ray", "أشعة", 150m)
+            };
+            var order = 0;
+            foreach (var (en, ar, price) in catalog)
+                db.Services.Add(new Wakil.Domain.Entities.Service
+                {
+                    TenantId = demo.Id, NameEn = en, NameAr = ar, PriceEgp = price, SortOrder = order++
+                });
+            db.SaveChanges();
+            Console.WriteLine("[demo] seeded service catalog");
         }
 
         if (!db.Slots.Any(s => s.TenantId == demo.Id))
@@ -154,6 +181,17 @@ slots.MapPost("/", async (AddSlotRequest req, HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new AddSlotCommand(TenantId(ctx)!.Value, req.StartsAt, req.Label))));
 slots.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
     await med.Send(new DeleteSlotCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound());
+
+var services = app.MapGroup("/api/services").RequireAuthorization();
+services.MapGet("/", async (HttpContext ctx, IMediator med) =>
+    Results.Ok(await med.Send(new ListServicesQuery(TenantId(ctx)!.Value))));
+services.MapPost("/", async (AddServiceRequest req, HttpContext ctx, IMediator med) =>
+{
+    var dto = await med.Send(new AddServiceCommand(TenantId(ctx)!.Value, req.NameEn, req.NameAr, req.PriceEgp));
+    return dto is null ? Results.BadRequest(new { error = "Name required" }) : Results.Ok(dto);
+});
+services.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
+    await med.Send(new DeleteServiceCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound());
 
 app.MapGet("/api/conversations", async (HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new ListConversationsQuery(TenantId(ctx)!.Value)))).RequireAuthorization();
@@ -278,3 +316,4 @@ public record LoginRequest(string Email, string Password);
 public record AddSlotRequest(DateTime StartsAt, string Label);
 public record UpdateSettingsRequest(string? GeminiKey, string? WelcomeMessage);
 public record ChatRequest(Guid? ConversationId, string Text);
+public record AddServiceRequest(string NameEn, string NameAr, decimal PriceEgp);
