@@ -29,9 +29,10 @@ import { ApiService } from '../api.service';
       <!-- FILES -->
       <section *ngIf="tab === 'files'">
         <label class="upload-btn">
-          {{ uploading ? i18n.t('uploading') : i18n.t('uploadPdf') }}
+          {{ uploading ? i18n.t('uploading') + ' ' + uploadPct + '%' : i18n.t('uploadPdf') }}
           <input type="file" accept="application/pdf" hidden (change)="onFile($event)" />
         </label>
+        <div class="bar" *ngIf="uploading"><div class="bar-fill" [style.width.%]="uploadPct"></div></div>
         <p class="error" *ngIf="fileError">{{ fileError }}</p>
         <p *ngIf="!files.length" class="empty">{{ i18n.t('noFiles') }}</p>
         <div class="row" *ngFor="let f of files">
@@ -155,6 +156,8 @@ import { ApiService } from '../api.service';
     .tabs { display:flex; gap:6px; margin:18px 0; flex-wrap:wrap; }
     .tabs button { background:var(--card); border:1px solid var(--border); color:var(--text); padding:8px 16px; border-radius:20px; cursor:pointer; }
     .tabs button.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .bar { height:8px; background:var(--border); border-radius:6px; margin-top:10px; overflow:hidden; }
+    .bar-fill { height:100%; background:var(--primary); transition:width .2s ease; }
     .upload-btn { display:inline-block; background:var(--primary); color:#fff; padding:10px 20px; border-radius:10px; cursor:pointer; }
     .row { display:flex; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-top:10px; }
     .empty { color:var(--muted); text-align:center; padding:32px 0; }
@@ -188,7 +191,7 @@ export class DashboardComponent implements OnInit {
   keyState: 'none' | 'ok' | 'bad' = 'none'; keyError = '';
   openId = ''; openChunks: any[] = [];
   onlyNeedsAnswer = false; openConvQuestion = ''; notifNumber = ''; pushState = ''; openConvId = '';
-  uploading = false; fileError = '';
+  uploading = false; uploadPct = 0; fileError = '';
   origin = window.location.origin;
 
   constructor(public i18n: I18nService, private api: ApiService, private router: Router) {}
@@ -253,9 +256,15 @@ export class DashboardComponent implements OnInit {
       e.target.value = '';
       return;
     }
-    this.uploading = true; this.fileError = '';
-    try { await this.api.uploadFile(file); await this.loadFiles(); }
-    catch (err: any) { this.fileError = err?.error?.error || 'Upload failed'; }
+    this.uploading = true; this.uploadPct = 0; this.fileError = '';
+    try {
+      await this.api.uploadFile(file, (pct: number) => this.uploadPct = pct);
+      this.uploadPct = 100;
+      await this.loadFiles();
+    }
+    catch (err: any) {
+      this.fileError = err?.name === 'TimeoutError' ? this.i18n.t('uploadTimeout') : (err?.error?.error || this.i18n.t('uploadFailed'));
+    }
     finally { this.uploading = false; e.target.value = ''; }
   }
 

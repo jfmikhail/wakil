@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { HttpClient, HttpEventType } from '@angular/common/http';
+import { firstValueFrom, map, filter, timeout } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -16,10 +16,24 @@ export class ApiService {
   me() { return firstValueFrom(this.http.get<any>('/api/me')); }
 
   listFiles() { return firstValueFrom(this.http.get<any[]>('/api/files')); }
-  uploadFile(file: File) {
+  // Reports upload progress so a big file does not look frozen, and gives up after
+  // two minutes instead of spinning forever on a stalled connection.
+  uploadFile(file: File, onProgress?: (pct: number) => void) {
     const fd = new FormData();
     fd.append('file', file);
-    return firstValueFrom(this.http.post<any>('/api/files', fd));
+    return firstValueFrom(
+      this.http.post<any>('/api/files', fd, { reportProgress: true, observe: 'events' }).pipe(
+        timeout(120000),
+        map((ev: any) => {
+          if (ev.type === HttpEventType.UploadProgress && ev.total && onProgress) {
+            onProgress(Math.round((ev.loaded / ev.total) * 100));
+          }
+          return ev;
+        }),
+        filter((ev: any) => ev.type === HttpEventType.Response),
+        map((ev: any) => ev.body)
+      )
+    );
   }
   deleteFile(id: string) { return firstValueFrom(this.http.delete(`/api/files/${id}`)); }
   getFileChunks(id: string) { return firstValueFrom(this.http.get<any[]>(`/api/files/${id}/chunks`)); }
