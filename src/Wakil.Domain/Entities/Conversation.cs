@@ -8,6 +8,9 @@ public class Conversation
     public Guid? PendingSlotId { get; set; }
     public bool OfferedSlots { get; set; }
     public bool PreferArabic { get; set; }
+    // The language is fixed on the customer's first real message and then kept, so a
+    // stray English word does not flip the whole thread.
+    public bool LanguageSet { get; set; }
 
     // "web" for the public chat link, "whatsapp" for the WhatsApp channel.
     public string Channel { get; set; } = "web";

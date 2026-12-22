@@ -55,6 +55,7 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"HandedOffQuestion\" text NULL");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"HandedOffAt\" timestamp with time zone NULL");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"CustomerPhone\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"LanguageSet\" boolean NOT NULL DEFAULT false");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"PushSubscriptions\" (\"Id\" uuid PRIMARY KEY, \"TenantId\" uuid NOT NULL, \"Endpoint\" text NOT NULL, \"P256dh\" text NOT NULL, \"Auth\" text NOT NULL, \"CreatedAt\" timestamp with time zone NOT NULL DEFAULT now())");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_PushSubscriptions_TenantId\" ON \"PushSubscriptions\" (\"TenantId\")");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"AppKv\" (\"Key\" text PRIMARY KEY, \"Value\" text NOT NULL)");
@@ -252,8 +253,15 @@ services.MapGet("/", async (HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new ListServicesQuery(TenantId(ctx)!.Value))));
 services.MapPost("/", async (AddServiceRequest req, HttpContext ctx, IMediator med) =>
 {
+    if (req.PriceEgp <= 0) return Results.BadRequest(new { error = "Price must be greater than zero" });
     var dto = await med.Send(new AddServiceCommand(TenantId(ctx)!.Value, req.NameEn, req.NameAr, req.PriceEgp));
-    return dto is null ? Results.BadRequest(new { error = "Name required" }) : Results.Ok(dto);
+    return dto is null ? Results.BadRequest(new { error = "Name and a price above zero are required" }) : Results.Ok(dto);
+});
+services.MapPut("/{id:guid}", async (Guid id, AddServiceRequest req, HttpContext ctx, IMediator med) =>
+{
+    if (req.PriceEgp <= 0) return Results.BadRequest(new { error = "Price must be greater than zero" });
+    var dto = await med.Send(new UpdateServiceCommand(TenantId(ctx)!.Value, id, req.NameEn, req.NameAr, req.PriceEgp));
+    return dto is null ? Results.BadRequest(new { error = "Name and a price above zero are required" }) : Results.Ok(dto);
 });
 services.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
     await med.Send(new DeleteServiceCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound());
@@ -283,6 +291,8 @@ app.MapPost("/api/push/subscribe", async (HttpContext ctx, AppDbContext db, Push
 
 app.MapGet("/api/conversations", async (HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new ListConversationsQuery(TenantId(ctx)!.Value)))).RequireAuthorization();
+app.MapDelete("/api/conversations/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
+    await med.Send(new DeleteConversationCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound()).RequireAuthorization();
 app.MapGet("/api/conversations/{id:guid}/messages", async (Guid id, HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new GetConversationQuery(TenantId(ctx)!.Value, id)))).RequireAuthorization();
 app.MapGet("/api/bookings", async (HttpContext ctx, IMediator med) =>

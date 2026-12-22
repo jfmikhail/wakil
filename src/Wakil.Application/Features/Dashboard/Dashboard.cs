@@ -48,6 +48,30 @@ public class GetConversationHandler : IRequestHandler<GetConversationQuery, List
     }
 }
 
+public record DeleteConversationCommand(Guid TenantId, Guid ConversationId) : IRequest<bool>;
+
+public class DeleteConversationHandler : IRequestHandler<DeleteConversationCommand, bool>
+{
+    private readonly IConversationRepository _conversations;
+    private readonly IUnitOfWork _uow;
+
+    public DeleteConversationHandler(IConversationRepository conversations, IUnitOfWork uow)
+    {
+        _conversations = conversations;
+        _uow = uow;
+    }
+
+    public async Task<bool> Handle(DeleteConversationCommand cmd, CancellationToken ct)
+    {
+        var conv = await _conversations.ById(cmd.TenantId, cmd.ConversationId, ct);
+        if (conv is null) return false;
+        _conversations.RemoveMessagesFor(conv.Id);
+        _conversations.Remove(conv);
+        await _uow.SaveChangesAsync(ct);
+        return true;
+    }
+}
+
 public record BookingDto(Guid Id, string SlotLabel, DateTime StartsAt, string CustomerName, string? Phone, DateTime CreatedAt);
 
 public record ListBookingsQuery(Guid TenantId) : IRequest<List<BookingDto>>;

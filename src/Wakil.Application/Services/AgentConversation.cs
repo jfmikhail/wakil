@@ -36,7 +36,11 @@ public class AgentConversation
         // Messages with no letters (a slot number, digits) keep the previous language.
         var ar = text.Any(c => c >= '\u0600' && c <= '\u06FF');
         var hasLetters = text.Any(char.IsLetter);
-        if (hasLetters) conv.PreferArabic = ar;
+        if (hasLetters && !conv.LanguageSet)
+        {
+            conv.PreferArabic = ar;
+            conv.LanguageSet = true;
+        }
         var useAr = conv.PreferArabic;
 
         var freeSlots = await _slots.FreeForTenant(tenant.Id, ct);

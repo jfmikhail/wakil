@@ -109,6 +109,11 @@ public class ConversationRepository : IConversationRepository
 
     public void AddMessage(Message message) => _db.Messages.Add(message);
 
+    public void RemoveMessagesFor(Guid conversationId) =>
+        _db.Messages.RemoveRange(_db.Messages.Where(m => m.ConversationId == conversationId));
+
+    public void Remove(Conversation conversation) => _db.Conversations.Remove(conversation);
+
     public Task<string?> LastMessageText(Guid conversationId, CancellationToken ct = default) =>
         _db.Messages.Where(m => m.ConversationId == conversationId)
             .OrderByDescending(m => m.Ts).Select(m => m.Text).FirstOrDefaultAsync(ct);

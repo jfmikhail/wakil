@@ -36,6 +36,7 @@ public class AddServiceHandler : IRequestHandler<AddServiceCommand, ServiceDto?>
     public async Task<ServiceDto?> Handle(AddServiceCommand cmd, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(cmd.NameEn) && string.IsNullOrWhiteSpace(cmd.NameAr)) return null;
+        if (cmd.PriceEgp <= 0) return null;
         var existing = await _services.List(cmd.TenantId, ct);
         var svc = new Service
         {
@@ -48,6 +49,34 @@ public class AddServiceHandler : IRequestHandler<AddServiceCommand, ServiceDto?>
         _services.Add(svc);
         await _uow.SaveChangesAsync(ct);
         return new ServiceDto(svc.Id, svc.NameEn, svc.NameAr, svc.PriceEgp, svc.SortOrder);
+    }
+}
+
+public record UpdateServiceCommand(Guid TenantId, Guid Id, string NameEn, string NameAr, decimal PriceEgp)
+    : IRequest<ServiceDto?>;
+
+public class UpdateServiceHandler : IRequestHandler<UpdateServiceCommand, ServiceDto?>
+{
+    private readonly IServiceRepository _services;
+    private readonly IUnitOfWork _uow;
+
+    public UpdateServiceHandler(IServiceRepository services, IUnitOfWork uow)
+    {
+        _services = services;
+        _uow = uow;
+    }
+
+    public async Task<ServiceDto?> Handle(UpdateServiceCommand cmd, CancellationToken ct)
+    {
+        if (cmd.PriceEgp <= 0) return null;
+        if (string.IsNullOrWhiteSpace(cmd.NameEn) && string.IsNullOrWhiteSpace(cmd.NameAr)) return null;
+        var sv = await _services.ById(cmd.TenantId, cmd.Id, ct);
+        if (sv is null) return null;
+        sv.NameEn = (cmd.NameEn ?? "").Trim();
+        sv.NameAr = (cmd.NameAr ?? "").Trim();
+        sv.PriceEgp = cmd.PriceEgp;
+        await _uow.SaveChangesAsync(ct);
+        return new ServiceDto(sv.Id, sv.NameEn, sv.NameAr, sv.PriceEgp, sv.SortOrder);
     }
 }
 

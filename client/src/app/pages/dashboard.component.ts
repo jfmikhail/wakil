@@ -76,11 +76,15 @@ import { ApiService } from '../api.service';
           <button class="btn primary" (click)="addService()">{{ i18n.t('addService') }}</button>
         </div>
         <p class="hint">{{ i18n.t('servicesHint') }}</p>
+        <p class="error" *ngIf="svcError">{{ svcError }}</p>
         <p *ngIf="!services.length" class="empty">{{ i18n.t('noServices') }}</p>
         <div class="row" *ngFor="let s of services">
           <span>{{ s.nameAr }} / {{ s.nameEn }}</span>
           <span><strong>{{ s.priceEgp }}</strong> {{ i18n.lang === 'ar' ? 'جنيه' : 'EGP' }}</span>
-          <button class="ghost" (click)="delService(s)">{{ i18n.t('delete') }}</button>
+          <span>
+            <button class="ghost" (click)="editService(s)">{{ i18n.t('edit') }}</button>
+            <button class="ghost" (click)="delService(s)">{{ i18n.t('delete') }}</button>
+          </span>
         </div>
       </section>
 
@@ -90,15 +94,18 @@ import { ApiService } from '../api.service';
         <p *ngIf="!visibleConversations().length" class="empty">{{ i18n.t('noConversations') }}</p>
         <div *ngFor="let c of visibleConversations()">
           <div class="row" (click)="openConv(c)" style="cursor:pointer">
-            <span>💬 {{ c.customerName || i18n.t('visitor') }}
+            <span dir="auto">💬 {{ c.customerName || ('#' + c.id.slice(0, 6)) }}
               <em class="tag booked" *ngIf="c.needsAnswer">{{ i18n.t('needsAnswer') }}</em>
               <span class="hint" *ngIf="c.customerPhone">📞 {{ c.customerPhone }}</span>
               — {{ c.lastMessage | slice:0:60 }}</span>
-            <span class="hint ts">{{ c.createdAt | date:'short' }}</span>
+            <span>
+              <span class="hint ts">{{ c.createdAt | date:'short' }}</span>
+              <button class="ghost" (click)="$event.stopPropagation(); delConv(c)">{{ i18n.t('delete') }}</button>
+            </span>
           </div>
           <div class="thread" *ngIf="openConvId === c.id && messages.length">
             <p class="hint" *ngIf="openConvQuestion">❓ {{ openConvQuestion }}</p>
-            <div class="msg" *ngFor="let m of messages" [class.from-customer]="m.fromCustomer">{{ m.text }}</div>
+            <div class="msg" dir="auto" *ngFor="let m of messages" [class.from-customer]="m.fromCustomer">{{ m.text }}</div>
           </div>
         </div>
       </section>
@@ -172,7 +179,7 @@ export class DashboardComponent implements OnInit {
   tab = 'files';
   tabs = ['files', 'services', 'slots', 'conversations', 'bookings', 'settings'];
   files: any[] = []; slots: any[] = []; conversations: any[] = []; bookings: any[] = []; messages: any[] = [];
-  services: any[] = []; svcEn = ''; svcAr = ''; svcPrice: number | null = null;
+  services: any[] = []; svcEn = ''; svcAr = ''; svcPrice: number | null = null; svcError = '';
   slotLabel = ''; slotLabelEn = ''; slotLabelAr = ''; slotTime = '';
   geminiKey = ''; welcomeMessage = ''; saved = false;
   settings: any = null;
@@ -202,11 +209,36 @@ export class DashboardComponent implements OnInit {
   async loadServices() { this.services = await this.api.listServices(); }
   async addService() {
     if (!this.svcEn && !this.svcAr) return;
-    await this.api.addService(this.svcEn, this.svcAr, this.svcPrice || 0);
+    if (!this.svcPrice || this.svcPrice <= 0) { this.svcError = this.i18n.t('priceInvalid'); return; }
+    this.svcError = '';
+    await this.api.addService(this.svcEn, this.svcAr, this.svcPrice);
     this.svcEn = ''; this.svcAr = ''; this.svcPrice = null;
     await this.loadServices();
   }
-  async delService(s: any) { await this.api.deleteService(s.id); await this.loadServices(); }
+  async delService(s: any) {
+    if (!confirm(this.i18n.t('confirmDelete'))) return;
+    await this.api.deleteService(s.id); await this.loadServices();
+  }
+
+  async editService(s: any) {
+    const ar = prompt(this.i18n.t('serviceNameAr'), s.nameAr);
+    if (ar === null) return;
+    const en = prompt(this.i18n.t('serviceNameEn'), s.nameEn);
+    if (en === null) return;
+    const p = prompt(this.i18n.t('servicePrice'), String(s.priceEgp));
+    if (p === null) return;
+    const price = Number(p);
+    if (!(price > 0)) { this.svcError = this.i18n.t('priceInvalid'); return; }
+    try { await this.api.updateService(s.id, en, ar, price); this.svcError = ''; await this.loadServices(); }
+    catch { this.svcError = this.i18n.t('priceInvalid'); }
+  }
+
+  async delConv(c: any) {
+    if (!confirm(this.i18n.t('confirmDelete'))) return;
+    await this.api.deleteConversation(c.id);
+    if (this.openConvId === c.id) { this.openConvId = ''; this.messages = []; }
+    await this.loadConversations();
+  }
   async loadSlots() { this.slots = await this.api.listSlots(); }
   async loadConversations() { this.conversations = await this.api.listConversations(); }
   async loadBookings() { this.bookings = await this.api.listBookings(); }
@@ -225,7 +257,7 @@ export class DashboardComponent implements OnInit {
     finally { this.uploading = false; e.target.value = ''; }
   }
 
-  async delFile(f: any) { await this.api.deleteFile(f.id); if (this.openId === f.id) { this.openId = ''; this.openChunks = []; } await this.loadFiles(); }
+  async delFile(f: any) { if (!confirm(this.i18n.t('confirmDelete'))) return; await this.api.deleteFile(f.id); if (this.openId === f.id) { this.openId = ''; this.openChunks = []; } await this.loadFiles(); }
 
   async togglePreview(f: any) {
     if (this.openId === f.id) { this.openId = ''; this.openChunks = []; return; }
@@ -241,7 +273,11 @@ export class DashboardComponent implements OnInit {
     await this.loadSlots();
   }
 
-  async delSlot(s: any) { await this.api.deleteSlot(s.id); await this.loadSlots(); }
+  async delSlot(s: any) {
+    if (!confirm(this.i18n.t('confirmDelete'))) return;
+    try { await this.api.deleteSlot(s.id); await this.loadSlots(); }
+    catch (err: any) { this.fileError = err?.error?.error ? this.i18n.t('slotBooked') : this.i18n.t('confirmDelete'); }
+  }
 
   visibleConversations() {
     return this.onlyNeedsAnswer ? this.conversations.filter((c: any) => c.needsAnswer) : this.conversations;

@@ -20,7 +20,7 @@ interface ChatMsg { fromCustomer: boolean; text: string; }
         </div>
       </div>
       <div class="chat-body" #body>
-        <div class="bubble" *ngFor="let m of msgs" [class.mine]="m.fromCustomer">{{ m.text }}</div>
+        <div class="bubble" dir="auto" *ngFor="let m of msgs" [class.mine]="m.fromCustomer">{{ m.text }}</div>
         <div class="bubble typing" *ngIf="busy">…</div>
       </div>
       <div class="chat-input">
@@ -61,6 +61,9 @@ export class ChatComponent implements OnInit {
     this.slug = this.route.snapshot.paramMap.get('slug')!;
     this.conversationId = localStorage.getItem('wakil-conv-' + this.slug);
     this.business = await this.api.getPublicBusiness(this.slug);
+    if (this.business?.welcomeMessage && !this.msgs.length) {
+      this.msgs.push({ fromCustomer: false, text: this.business.welcomeMessage });
+    }
   }
 
   async send() {

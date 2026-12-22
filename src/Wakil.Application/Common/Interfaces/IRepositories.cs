@@ -49,6 +49,8 @@ public interface IConversationRepository
     Task<List<Conversation>> List(Guid tenantId, int take = 100, CancellationToken ct = default);
     void Add(Conversation conversation);
     void AddMessage(Message message);
+    void RemoveMessagesFor(Guid conversationId);
+    void Remove(Conversation conversation);
     Task<string?> LastMessageText(Guid conversationId, CancellationToken ct = default);
     Task<string?> LastCustomerMessageText(Guid conversationId, CancellationToken ct = default);
     Task<List<Message>> Messages(Guid conversationId, CancellationToken ct = default);
