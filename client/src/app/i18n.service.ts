@@ -75,6 +75,8 @@ const DICT: Record<string, { ar: string; en: string }> = {
   fileTooBig: { ar: 'الملف أكبر من 15 ميجا. قسّمه لملفات أصغر.', en: 'This file is larger than 15 MB. Split it into smaller PDFs.' },
   whatsappSoon: { ar: 'ربط رقم واتساب من الداشبورد لسه مش متاح. الردود بتوصل من صفحة العيادة العامة.', en: 'Connecting a WhatsApp number from the dashboard is not available yet. Replies work through the public clinic page.' },
   enablePush: { ar: 'فعّل إشعارات المتصفح', en: 'Enable browser notifications' },
+  removeKey: { ar: 'إزالة المفتاح', en: 'Remove key' },
+  removeKeyConfirm: { ar: 'إزالة المفتاح؟ الأسئلة هتتحول للفريق لحد ما تحط مفتاح جديد.', en: 'Remove the key? Questions go to the team until you add a new one.' },
   pushOn: { ar: 'الإشعارات متفعّلة على الجهاز ده', en: 'Notifications are on for this device' },
   pushDenied: { ar: 'المتصفح رفض الإشعارات — المحادثة هتفضل متعلّمة في القايمة', en: 'The browser refused notifications — the flagged conversation still shows in the list' },
   pushUnsupported: { ar: 'المتصفح ده مش بيدعم الإشعارات', en: 'This browser does not support notifications' },

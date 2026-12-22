@@ -308,7 +308,7 @@ app.MapGet("/api/settings", async (HttpContext ctx, IMediator med) =>
 app.MapPut("/api/settings", async (UpdateSettingsRequest req, HttpContext ctx, IMediator med) =>
 {
     var result = await med.Send(new UpdateSettingsCommand(TenantId(ctx)!.Value, req.GeminiKey, req.WelcomeMessage,
-        req.NotificationWhatsAppNumber));
+        req.NotificationWhatsAppNumber, req.ClearGeminiKey));
     return result.Saved ? Results.Ok(result) : Results.NotFound();
 }).RequireAuthorization();
 
@@ -418,7 +418,7 @@ public record RegisterRequest(string BusinessName, string Type, string Email, st
 public record LoginRequest(string Email, string Password);
 public record AddSlotRequest(DateTime StartsAt, string Label, string? LabelEn, string? LabelAr);
 public record UpdateSettingsRequest(string? GeminiKey, string? WelcomeMessage,
-    string? NotificationWhatsAppNumber);
+    string? NotificationWhatsAppNumber, bool ClearGeminiKey = false);
 public record PushSubscribeRequest(string Endpoint, string P256dh, string Auth);
 public record ChatRequest(Guid? ConversationId, string Text);
 public record AddServiceRequest(string NameEn, string NameAr, decimal PriceEgp);

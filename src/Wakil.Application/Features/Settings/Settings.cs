@@ -8,7 +8,7 @@ namespace Wakil.Application.Features.Settings;
 public record UpdateSettingsResult(bool Saved, bool KeyChecked, bool KeyOk, string? Error);
 
 public record UpdateSettingsCommand(Guid TenantId, string? GeminiKey, string? WelcomeMessage,
-    string? NotificationWhatsAppNumber = null)
+    string? NotificationWhatsAppNumber = null, bool ClearGeminiKey = false)
     : IRequest<UpdateSettingsResult>;
 
 public class UpdateSettingsHandler : IRequestHandler<UpdateSettingsCommand, UpdateSettingsResult>
@@ -28,14 +28,28 @@ public class UpdateSettingsHandler : IRequestHandler<UpdateSettingsCommand, Upda
     {
         var tenant = await _tenants.ById(cmd.TenantId, ct);
         if (tenant is null) return new UpdateSettingsResult(false, false, false, null);
-        var newKey = string.IsNullOrWhiteSpace(cmd.GeminiKey) ? null : cmd.GeminiKey.Trim();
-        if (newKey != tenant.GeminiKey)
+        // An empty key field means "leave the stored key alone". The dashboard never prefills it,
+        // so treating empty as a delete wiped a working key the moment someone saved any other field.
+        // Removing the key is its own explicit action.
+        string? newKey = null;
+        var keyChanged = false;
+        if (cmd.ClearGeminiKey)
         {
-            // A new key clears the last failure: the owner's fix should clear the warning.
+            keyChanged = tenant.GeminiKey != null;
+            tenant.GeminiKey = null;
+        }
+        else if (!string.IsNullOrWhiteSpace(cmd.GeminiKey))
+        {
+            newKey = cmd.GeminiKey.Trim();
+            keyChanged = newKey != tenant.GeminiKey;
+            tenant.GeminiKey = newKey;
+        }
+        if (keyChanged)
+        {
+            // A new or removed key clears the last failure: the owner's change should clear the warning.
             tenant.GeminiLastError = null;
             tenant.GeminiLastErrorAt = null;
         }
-        tenant.GeminiKey = newKey;
         tenant.WelcomeMessage = string.IsNullOrWhiteSpace(cmd.WelcomeMessage) ? null : cmd.WelcomeMessage.Trim();
         tenant.NotificationWhatsAppNumber = string.IsNullOrWhiteSpace(cmd.NotificationWhatsAppNumber)
             ? null : cmd.NotificationWhatsAppNumber.Trim();

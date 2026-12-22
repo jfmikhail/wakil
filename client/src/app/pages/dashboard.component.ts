@@ -130,6 +130,7 @@ import { ApiService } from '../api.service';
         <label class="fld">{{ i18n.t('geminiKey') }}</label>
         <input type="password" autocomplete="off" [(ngModel)]="geminiKey" placeholder="AIza..." />
         <p class="hint">{{ i18n.t('geminiHint') }}</p>
+        <button class="btn danger" *ngIf="keyState !== 'none'" (click)="removeKey()">{{ i18n.t('removeKey') }}</button>
         <label class="fld">{{ i18n.t('notifWhatsApp') }}</label>
         <input [(ngModel)]="notifNumber" placeholder="+20 100 000 0000" />
         <p class="hint">{{ i18n.t('notifHint') }}</p>
@@ -167,6 +168,7 @@ import { ApiService } from '../api.service';
     .fld { display:block; margin:14px 0 4px; color:var(--muted); font-size:14px; }
     section input { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); box-sizing:border-box; }
     .btn { margin-top:16px; }
+    .btn.danger { background:#e5484d; color:#fff; border:1px solid #e5484d; margin-inline-start:8px; }
     .thread { margin-top:16px; background:var(--card); border-radius:10px; padding:14px; }
     .stored { margin-top:12px; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; }
     .stored pre { direction:ltr; text-align:left; white-space:pre-wrap; word-break:break-word; font-size:12px; margin:6px 0 12px; color:var(--text); max-height:280px; overflow:auto; }
@@ -327,8 +329,16 @@ export class DashboardComponent implements OnInit {
     this.keyState = 'ok'; this.keyError = '';
   }
 
+  async removeKey() {
+    if (!confirm(this.i18n.t('removeKeyConfirm'))) return;
+    await this.api.saveSettings('', this.welcomeMessage, this.notifNumber, true);
+    this.geminiKey = '';
+    this.settings = await this.api.getSettings();
+    this.applyKeyState(this.settings);
+  }
+
   async saveSettings() {
-    const res: any = await this.api.saveSettings(this.geminiKey, this.welcomeMessage);
+    const res: any = await this.api.saveSettings(this.geminiKey, this.welcomeMessage, this.notifNumber);
     this.geminiKey = ''; this.saved = true;
     this.settings = await this.api.getSettings();
     if (res && res.keyChecked) {

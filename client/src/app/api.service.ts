@@ -46,8 +46,8 @@ export class ApiService {
   deleteBooking(id: string) { return firstValueFrom(this.http.delete(`/api/bookings/${id}`)); }
 
   getSettings() { return firstValueFrom(this.http.get<any>('/api/settings')); }
-  saveSettings(geminiKey: string, welcomeMessage: string, notificationWhatsAppNumber?: string) {
-    return firstValueFrom(this.http.put('/api/settings', { geminiKey, welcomeMessage, notificationWhatsAppNumber }));
+  saveSettings(geminiKey: string, welcomeMessage: string, notificationWhatsAppNumber?: string, clearGeminiKey = false) {
+    return firstValueFrom(this.http.put('/api/settings', { geminiKey, welcomeMessage, notificationWhatsAppNumber, clearGeminiKey }));
   }
   pushKey() { return firstValueFrom(this.http.get<any>('/api/push/key')); }
   pushSubscribe(sub: any) { return firstValueFrom(this.http.post('/api/push/subscribe', sub)); }
