@@ -50,6 +50,7 @@ public interface IConversationRepository
     void Add(Conversation conversation);
     void AddMessage(Message message);
     Task<string?> LastMessageText(Guid conversationId, CancellationToken ct = default);
+    Task<string?> LastCustomerMessageText(Guid conversationId, CancellationToken ct = default);
     Task<List<Message>> Messages(Guid conversationId, CancellationToken ct = default);
 }
 

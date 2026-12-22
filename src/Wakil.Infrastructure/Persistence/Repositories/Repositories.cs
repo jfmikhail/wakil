@@ -113,6 +113,10 @@ public class ConversationRepository : IConversationRepository
         _db.Messages.Where(m => m.ConversationId == conversationId)
             .OrderByDescending(m => m.Ts).Select(m => m.Text).FirstOrDefaultAsync(ct);
 
+    public Task<string?> LastCustomerMessageText(Guid conversationId, CancellationToken ct = default) =>
+        _db.Messages.Where(m => m.ConversationId == conversationId && m.FromCustomer)
+            .OrderByDescending(m => m.Ts).Select(m => m.Text).FirstOrDefaultAsync(ct);
+
     public Task<List<Message>> Messages(Guid conversationId, CancellationToken ct = default) =>
         _db.Messages.Where(m => m.ConversationId == conversationId)
             .OrderBy(m => m.Ts).ToListAsync(ct);

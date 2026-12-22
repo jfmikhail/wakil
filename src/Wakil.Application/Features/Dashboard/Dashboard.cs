@@ -19,7 +19,9 @@ public class ListConversationsHandler : IRequestHandler<ListConversationsQuery, 
         var result = new List<ConversationDto>();
         foreach (var c in convs)
         {
-            var last = await _conversations.LastMessageText(c.Id, ct);
+            // The owner triages by what the customer asked, not by the agent's reply.
+            var last = await _conversations.LastCustomerMessageText(c.Id, ct)
+                       ?? await _conversations.LastMessageText(c.Id, ct);
             result.Add(new ConversationDto(c.Id, c.CustomerName, c.CreatedAt, last ?? "",
                 c.NeedsAnswer, c.HandedOffQuestion, c.CustomerPhone));
         }

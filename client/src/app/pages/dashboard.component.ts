@@ -61,7 +61,7 @@ import { ApiService } from '../api.service';
         <p *ngIf="!slots.length" class="empty">{{ i18n.t('noSlots') }}</p>
         <div class="row" *ngFor="let s of slots">
           <span>{{ i18n.lang === 'ar' ? (s.labelAr || s.label) : (s.labelEn || s.label) }}
-            <span class="hint">{{ s.startsAt | date:'EEE d MMM, h:mm a' }}</span>
+            <span class="hint ts">{{ s.startsAt | date:'EEE d MMM, h:mm a' }}</span>
             <em class="tag" [class.booked]="s.isBooked">{{ s.isBooked ? i18n.t('booked') : i18n.t('free') }}</em></span>
           <button class="ghost" (click)="delSlot(s)">{{ i18n.t('delete') }}</button>
         </div>
@@ -94,7 +94,7 @@ import { ApiService } from '../api.service';
               <em class="tag booked" *ngIf="c.needsAnswer">{{ i18n.t('needsAnswer') }}</em>
               <span class="hint" *ngIf="c.customerPhone">📞 {{ c.customerPhone }}</span>
               — {{ c.lastMessage | slice:0:60 }}</span>
-            <span class="hint">{{ c.createdAt | date:'short' }}</span>
+            <span class="hint ts">{{ c.createdAt | date:'short' }}</span>
           </div>
           <div class="thread" *ngIf="openConvId === c.id && messages.length">
             <p class="hint" *ngIf="openConvQuestion">❓ {{ openConvQuestion }}</p>
@@ -108,7 +108,7 @@ import { ApiService } from '../api.service';
         <p *ngIf="!bookings.length" class="empty">{{ i18n.t('noBookings') }}</p>
         <div class="row" *ngFor="let b of bookings">
           <span>✅ {{ b.customerName }}<span class="hint" *ngIf="b.phone"> · 📞 {{ b.phone }}</span></span>
-          <span>{{ b.slotLabel }} <span class="hint">{{ b.startsAt | date:'EEE d MMM, h:mm a' }}</span></span>
+          <span>{{ b.slotLabel }} <span class="hint ts">{{ b.startsAt | date:'EEE d MMM, h:mm a' }}</span></span>
           <button class="ghost" (click)="delBooking(b)">{{ i18n.t('cancelBooking') }}</button>
         </div>
       </section>
@@ -143,6 +143,7 @@ import { ApiService } from '../api.service';
     .link-box { background:var(--primary-soft); border-radius:10px; padding:12px 16px; margin:12px 0; }
     .link-box code { direction:ltr; display:inline-block; background:var(--card); padding:4px 10px; border-radius:6px; margin-inline-start:8px; }
     .hint { color:var(--muted); font-size:13px; margin:6px 0 0; }
+    .ts { direction:ltr; unicode-bidi:isolate; display:inline-block; }
     .tabs { display:flex; gap:6px; margin:18px 0; flex-wrap:wrap; }
     .tabs button { background:var(--card); border:1px solid var(--border); color:var(--text); padding:8px 16px; border-radius:20px; cursor:pointer; }
     .tabs button.active { background:var(--primary); color:#fff; border-color:var(--primary); }
