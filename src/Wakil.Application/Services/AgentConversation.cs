@@ -183,10 +183,12 @@ public class AgentConversation
             }
 
             var today = AgentBrain.ClinicToday();
-            DateTime? day = AgentBrain.ExtractPick(trimmed, 2) switch
+            // "3" is the "another day" option, not a date: ask which date.
+            DateTime? day = AgentBrain.ExtractPick(trimmed, 3) switch
             {
                 1 => today,
                 2 => today.AddDays(1),
+                3 => null,
                 _ => AgentBrain.ParseDay(trimmed)
             };
             if (day is null) return AgentBrain.DayChoiceReply(useAr);
@@ -204,8 +206,9 @@ public class AgentConversation
                     .FirstOrDefault();
                 if (next == default)
                 {
-                    conv.BookingStage = null;
-                    conv.PendingServiceId = null;
+                    // Stay on the day step: the customer may still try another date.
+                    conv.BookingStage = "day";
+                    conv.OfferedSlotIds = null;
                     return AgentBrain.NoSlotsForServiceReply(svc, wanted, useAr);
                 }
                 movedFrom = wanted;

@@ -111,6 +111,12 @@ public static class AgentBrain
         ? $"{ArDays[(int)day.DayOfWeek]} {day.Day} {ArMonths[day.Month - 1]}"
         : $"{EnDays[(int)day.DayOfWeek]} {day.Day} {EnMonths[day.Month - 1]}";
 
+    private static DayOfWeek DayOfWeekFor(int arIndex) => arIndex switch
+    {
+        0 => DayOfWeek.Sunday, 1 => DayOfWeek.Monday, 2 => DayOfWeek.Tuesday, 3 => DayOfWeek.Wednesday,
+        4 => DayOfWeek.Thursday, 5 => DayOfWeek.Friday, _ => DayOfWeek.Saturday
+    };
+
     public static string ServiceName(Service s, bool ar) => ar
         ? (string.IsNullOrWhiteSpace(s.NameAr) ? s.NameEn : s.NameAr!)
         : (string.IsNullOrWhiteSpace(s.NameEn) ? (s.NameAr ?? "") : s.NameEn);
@@ -152,6 +158,16 @@ public static class AgentBrain
         var today = ClinicToday();
         if (Regex.IsMatch(t, @"النهاردة|النهارده|اليوم|today")) return today;
         if (Regex.IsMatch(t, @"بكرة|بكره|غدا|غداً|غدًا|tomorrow")) return today.AddDays(1);
+
+        // A weekday name means its next occurrence.
+        for (var i = 0; i < ArDays.Length; i++)
+        {
+            if (t.Contains(ArDays[i]) || t.Contains(EnDays[i].ToLowerInvariant()))
+            {
+                var delta = ((int)DayOfWeekFor(i) - (int)today.DayOfWeek + 7) % 7;
+                return today.AddDays(delta == 0 ? 7 : delta);
+            }
+        }
 
         var m = Regex.Match(t, @"\b(\d{1,2})\s*[/\-.\s]\s*(\d{1,2})(?:\s*[/\-.]\s*(\d{2,4}))?\b");
         if (m.Success)
