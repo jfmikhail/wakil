@@ -173,6 +173,12 @@ public class AgentConversation
                 tenant.GeminiLastError = null;
                 tenant.GeminiLastErrorAt = null;
             }
+            if (AgentBrain.LooksLikeHandoff(result.Text!))
+            {
+                conv.NeedsAnswer = true;
+                conv.HandedOffQuestion = trimmed.Length > 500 ? trimmed[..500] : trimmed;
+                conv.HandedOffAt = DateTime.UtcNow;
+            }
             return result.Text!;
         }
 

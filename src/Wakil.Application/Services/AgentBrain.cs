@@ -220,6 +220,16 @@ public static class AgentBrain
         return text.All(c => char.IsDigit(c) || char.IsWhiteSpace(c) || c is '+' or '-' or '(' or ')');
     }
 
+    // The model sometimes decides on its own to hand the question to the team; that is
+    // still a handoff and must flag the conversation.
+    public static bool LooksLikeHandoff(string text)
+    {
+        var t = text.ToLowerInvariant();
+        return t.Contains("pass it to the team") || t.Contains("pass your question to the team")
+            || t.Contains("pass this to the team") || t.Contains("هحوّل") || t.Contains("هحول")
+            || t.Contains("أحوّل") || t.Contains("تحويل") || t.Contains("الفريق هيرد");
+    }
+
     public static string PhoneSavedReply(bool ar) =>
         ar ? "تم، سجلت رقمك والفريق هيتواصل معاك." : "Saved your number, the team will call you back.";
 
