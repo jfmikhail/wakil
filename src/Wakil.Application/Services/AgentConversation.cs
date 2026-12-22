@@ -77,12 +77,19 @@ public class AgentConversation
             return AgentBrain.BookingConfirmedReply(tenant, slot, name, useAr);
         }
 
-        // 2. Did the customer pick a slot number after being shown the list?
-        if (conv.OfferedSlots && freeSlots.Count > 0
-            && AgentBrain.ExtractPick(trimmed, freeSlots.Count) is { } pick)
+        // 2. Did the customer pick a slot number from the list we just showed?
+        // The pick resolves against that list, not against every free slot: after the
+        // service and day steps the numbers mean what the customer was looking at.
+        if (conv.BookingStage == "slot" && !string.IsNullOrWhiteSpace(conv.OfferedSlotIds)
+            && AgentBrain.ExtractPick(trimmed, conv.OfferedSlotIds!.Split(',').Length) is { } pick)
         {
-            var slot = freeSlots[pick - 1];
-            conv.OfferedSlots = false;
+            var ids = conv.OfferedSlotIds!.Split(',').Select(x => Guid.Parse(x)).ToList();
+            var slot = freeSlots.FirstOrDefault(s => s.Id == ids[pick - 1]);
+            conv.OfferedSlotIds = null;
+            conv.BookingStage = null;
+            if (slot is null)
+                return AgentBrain.SlotTakenReply(useAr);
+
             if (string.IsNullOrWhiteSpace(conv.CustomerName))
             {
                 conv.PendingSlotId = slot.Id;
@@ -128,8 +135,87 @@ public class AgentConversation
         // "مواعيد العمل" and "can I cancel my appointment" must reach the documents, not the slot list.
         if (AgentBrain.WantsSlots(trimmed) && !AgentBrain.WantsPolicyOrHours(trimmed))
         {
-            conv.OfferedSlots = freeSlots.Count > 0;
-            return AgentBrain.ListSlotsReply(tenant, freeSlots, useAr);
+            var bookable = (await _services.List(tenant.Id, ct)).Where(s => s.PriceEgp > 0).ToList();
+            if (bookable.Count == 0)
+            {
+                // No catalog to choose from: fall back to the flat list.
+                var shown = freeSlots.OrderBy(s => s.StartsAt).ToList();
+                conv.BookingStage = shown.Count > 0 ? "slot" : null;
+                conv.OfferedSlotIds = shown.Count > 0 ? string.Join(",", shown.Select(s => s.Id)) : null;
+                return AgentBrain.ListSlotsReply(tenant, shown, useAr);
+            }
+
+            // Step 1: the service. If they already named one, skip straight to the day.
+            if (AgentBrain.MatchService(trimmed, bookable) is { } named)
+            {
+                conv.PendingServiceId = named.Id;
+                conv.BookingStage = "day";
+                return AgentBrain.DayChoiceReply(useAr);
+            }
+            conv.PendingServiceId = null;
+            conv.OfferedSlotIds = null;
+            conv.BookingStage = "service";
+            return AgentBrain.ServiceChoiceReply(bookable, useAr);
+        }
+
+        // Step 1 -> step 2: the service number, then the day.
+        if (conv.BookingStage == "service")
+        {
+            var bookable = (await _services.List(tenant.Id, ct)).Where(s => s.PriceEgp > 0).ToList();
+            var picked = AgentBrain.ExtractPick(trimmed, bookable.Count) is { } sp ? bookable[sp - 1]
+                       : AgentBrain.MatchService(trimmed, bookable);
+            if (picked is null) return AgentBrain.ServiceChoiceReply(bookable, useAr);
+            conv.PendingServiceId = picked.Id;
+            conv.BookingStage = "day";
+            return AgentBrain.DayChoiceReply(useAr);
+        }
+
+        // Step 2 -> step 3: the day, then that service's slots on it.
+        if (conv.BookingStage == "day" && conv.PendingServiceId is { } svcId)
+        {
+            var bookable = await _services.List(tenant.Id, ct);
+            var svc = bookable.FirstOrDefault(s => s.Id == svcId);
+            if (svc is null)
+            {
+                conv.BookingStage = null;
+                conv.PendingServiceId = null;
+                return AgentBrain.ServiceChoiceReply(bookable.Where(s => s.PriceEgp > 0).ToList(), useAr);
+            }
+
+            var today = AgentBrain.ClinicToday();
+            DateTime? day = AgentBrain.ExtractPick(trimmed, 2) switch
+            {
+                1 => today,
+                2 => today.AddDays(1),
+                _ => AgentBrain.ParseDay(trimmed)
+            };
+            if (day is null) return AgentBrain.DayChoiceReply(useAr);
+
+            var wanted = day.Value.Date;
+            var onDay = AgentBrain.SlotsForServiceOnDay(freeSlots, svc, wanted);
+            DateTime? movedFrom = null;
+            if (onDay.Count == 0)
+            {
+                // Nothing that day: offer the next day this service actually has an opening.
+                var next = freeSlots
+                    .Where(s => AgentBrain.SlotMatchesService(s, svc) && AgentBrain.SlotLocalDay(s) > wanted)
+                    .OrderBy(s => s.StartsAt)
+                    .Select(AgentBrain.SlotLocalDay)
+                    .FirstOrDefault();
+                if (next == default)
+                {
+                    conv.BookingStage = null;
+                    conv.PendingServiceId = null;
+                    return AgentBrain.NoSlotsForServiceReply(svc, wanted, useAr);
+                }
+                movedFrom = wanted;
+                wanted = next;
+                onDay = AgentBrain.SlotsForServiceOnDay(freeSlots, svc, wanted);
+            }
+
+            conv.BookingStage = "slot";
+            conv.OfferedSlotIds = string.Join(",", onDay.Select(s => s.Id));
+            return AgentBrain.DaySlotsReply(svc, onDay, wanted, useAr, movedFrom);
         }
 
         // 4. Greeting

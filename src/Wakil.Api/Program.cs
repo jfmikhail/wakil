@@ -66,6 +66,11 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"Channel\" text NOT NULL DEFAULT 'web'");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"ExternalContact\" text NULL");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Tenants_WhatsAppPhoneNumberId\" ON \"Tenants\" (\"WhatsAppPhoneNumberId\")");
+
+    // Two-step booking state on the conversation (service -> day -> time).
+    db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"BookingStage\" text NULL");
+    db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"PendingServiceId\" uuid NULL");
+    db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"OfferedSlotIds\" text NULL");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"Services\" (\"Id\" uuid PRIMARY KEY, \"TenantId\" uuid NOT NULL, \"NameEn\" text NOT NULL DEFAULT '', \"NameAr\" text NOT NULL DEFAULT '', \"PriceEgp\" numeric NOT NULL DEFAULT 0, \"SortOrder\" integer NOT NULL DEFAULT 0, \"CreatedAt\" timestamp with time zone NOT NULL DEFAULT now())");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Services_TenantId\" ON \"Services\" (\"TenantId\")");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Slots\" ADD COLUMN IF NOT EXISTS \"LabelEn\" text NULL");

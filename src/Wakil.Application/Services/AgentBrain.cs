@@ -99,6 +99,127 @@ public static class AgentBrain
             : $"{EnDays[(int)t.DayOfWeek]} {t.Day} {EnMonths[t.Month - 1]}, {h12}:{mins} {(t.Hour < 12 ? "AM" : "PM")}";
     }
 
+    private static DateTime AsUtc(DateTime t) =>
+        t.Kind == DateTimeKind.Utc ? t : DateTime.SpecifyKind(t, DateTimeKind.Utc);
+
+    public static DateTime ClinicToday() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ClinicTimeZone).Date;
+
+    public static DateTime SlotLocalDay(Slot slot) =>
+        TimeZoneInfo.ConvertTimeFromUtc(AsUtc(slot.StartsAt), ClinicTimeZone).Date;
+
+    public static string DayLabel(DateTime day, bool ar) => ar
+        ? $"{ArDays[(int)day.DayOfWeek]} {day.Day} {ArMonths[day.Month - 1]}"
+        : $"{EnDays[(int)day.DayOfWeek]} {day.Day} {EnMonths[day.Month - 1]}";
+
+    public static string ServiceName(Service s, bool ar) => ar
+        ? (string.IsNullOrWhiteSpace(s.NameAr) ? s.NameEn : s.NameAr!)
+        : (string.IsNullOrWhiteSpace(s.NameEn) ? (s.NameAr ?? "") : s.NameEn);
+
+    // Which slots belong to which service: slots carry the service name as their label.
+    public static bool SlotMatchesService(Slot slot, Service svc)
+    {
+        var names = new[] { svc.NameAr, svc.NameEn }
+            .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).ToList();
+        var labels = new[] { slot.LabelAr, slot.LabelEn, slot.Label }
+            .Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!.Trim()).ToList();
+        if (names.Count == 0 || labels.Count == 0) return false;
+        if (labels.Any(l => names.Any(n => string.Equals(l, n, StringComparison.OrdinalIgnoreCase)))) return true;
+        return labels.Any(l => names.Any(n => n.Length >= 3 && l.Contains(n, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // "1. كشف عام" ... so the customer answers with a number.
+    public static string ServiceChoiceReply(List<Service> services, bool ar)
+    {
+        var header = ar ? "تحب تحجز إيه؟" : "What would you like to book?";
+        var lines = services.Select((s, i) => $"{i + 1}. {ServiceName(s, ar)}");
+        var footer = ar ? "ابعت رقم الخدمة." : "Send the service number.";
+        return header + "\n" + string.Join("\n", lines) + "\n" + footer;
+    }
+
+    public static string DayChoiceReply(bool ar)
+    {
+        var today = ClinicToday();
+        var tomorrow = today.AddDays(1);
+        return ar
+            ? $"تحب أنهي يوم؟\n1. النهاردة — {DayLabel(today, true)}\n2. بكرة — {DayLabel(tomorrow, true)}\n3. يوم تاني — اكتب التاريخ (مثلاً 25/12)"
+            : $"Which day?\n1. Today — {DayLabel(today, false)}\n2. Tomorrow — {DayLabel(tomorrow, false)}\n3. Another day — type the date (for example 25/12)";
+    }
+
+    // A day the customer typed: "25/12", "25-12-2026", "25 ديسمبر", "النهاردة", "بكرة".
+    public static DateTime? ParseDay(string text)
+    {
+        var t = text.Trim().ToLowerInvariant();
+        var today = ClinicToday();
+        if (Regex.IsMatch(t, @"النهاردة|النهارده|اليوم|today")) return today;
+        if (Regex.IsMatch(t, @"بكرة|بكره|غدا|غداً|غدًا|tomorrow")) return today.AddDays(1);
+
+        var m = Regex.Match(t, @"\b(\d{1,2})\s*[/\-.\s]\s*(\d{1,2})(?:\s*[/\-.]\s*(\d{2,4}))?\b");
+        if (m.Success)
+        {
+            var d = int.Parse(m.Groups[1].Value);
+            var mo = int.Parse(m.Groups[2].Value);
+            var y = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : today.Year;
+            if (y < 100) y += 2000;
+            if (mo is >= 1 and <= 12 && d >= 1 && d <= DateTime.DaysInMonth(y, mo))
+            {
+                var candidate = new DateTime(y, mo, d);
+                if (candidate < today && !m.Groups[3].Success) candidate = candidate.AddYears(1);
+                return candidate;
+            }
+        }
+
+        for (var i = 0; i < ArMonths.Length; i++)
+        {
+            if (t.Contains(ArMonths[i]) || t.Contains(EnMonths[i].ToLowerInvariant()))
+            {
+                var dm = Regex.Match(t, @"(\d{1,2})");
+                if (dm.Success && int.TryParse(dm.Groups[1].Value, out var dd) && dd >= 1 && dd <= DateTime.DaysInMonth(today.Year, i + 1))
+                {
+                    var candidate = new DateTime(today.Year, i + 1, dd);
+                    if (candidate < today) candidate = candidate.AddYears(1);
+                    return candidate;
+                }
+            }
+        }
+
+        // A bare day number ("25") when that day is still ahead this month.
+        var bare = Regex.Match(t, @"^\s*(\d{1,2})\s*$");
+        if (bare.Success && int.TryParse(bare.Groups[1].Value, out var day) && day >= 1 && day <= 31)
+        {
+            if (day >= today.Day && day <= DateTime.DaysInMonth(today.Year, today.Month))
+                return new DateTime(today.Year, today.Month, day);
+            var next = today.AddMonths(1);
+            if (day <= DateTime.DaysInMonth(next.Year, next.Month))
+                return new DateTime(next.Year, next.Month, day);
+        }
+        return null;
+    }
+
+    // The slots for one service on one day, earliest first.
+    public static List<Slot> SlotsForServiceOnDay(List<Slot> freeSlots, Service svc, DateTime localDay) =>
+        freeSlots.Where(s => SlotLocalDay(s) == localDay.Date && SlotMatchesService(s, svc))
+                 .OrderBy(s => s.StartsAt).ToList();
+
+    public static string DaySlotsReply(Service svc, List<Slot> slots, DateTime day, bool ar, DateTime? movedFrom = null)
+    {
+        var name = ServiceName(svc, ar);
+        string head;
+        if (movedFrom is null)
+            head = ar ? $"مواعيد {name} يوم {DayLabel(day, true)}:" : $"{name} on {DayLabel(day, false)}:";
+        else
+            head = ar
+                ? $"مفيش مواعيد {name} يوم {DayLabel(movedFrom.Value, true)}. أقرب يوم فيه مواعيد {DayLabel(day, true)}:"
+                : $"No {name} slots on {DayLabel(movedFrom.Value, false)}. The next day with an opening is {DayLabel(day, false)}:";
+        var lines = slots.Select((s, i) => $"{i + 1}. {WhenLabel(s.StartsAt, ar)}");
+        var footer = ar ? "ابعت رقم الميعاد اللي يناسبك." : "Send the number of the slot that suits you.";
+        return head + "\n" + string.Join("\n", lines) + "\n" + footer;
+    }
+
+    public static string NoSlotsForServiceReply(Service svc, DateTime day, bool ar) =>
+        ar
+            ? $"مفيش مواعيد لـ{ServiceName(svc, true)} يوم {DayLabel(day, true)}، ومفيش مواعيد قريبة تانية. سيب رقمك وهنكلمك أول ما يتفتح ميعاد."
+            : $"No {ServiceName(svc, false)} slots on {DayLabel(day, false)}, and nothing open in the next few weeks. Leave your number and we will call you when one opens.";
+
     // A slot as a customer needs to read it: what it is, and when it is.
     public static string SlotLine(Slot slot, bool ar) => $"{SlotLabel(slot, ar)} — {WhenLabel(slot.StartsAt, ar)}";
 
