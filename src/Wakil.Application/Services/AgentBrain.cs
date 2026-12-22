@@ -55,13 +55,63 @@ public static class AgentBrain
             : slot.LabelEn;
     }
 
+
+    // --- Clinic clock -------------------------------------------------------
+    // Slots are stored in UTC; a customer reading "12:00" must see clinic wall-clock
+    // time, not the server's. Configured once at startup (Clinic:TimeZone).
+    public static TimeZoneInfo ClinicTimeZone { get; set; } = ResolveClinicTimeZone(null);
+
+    public static TimeZoneInfo ResolveClinicTimeZone(string? id)
+    {
+        foreach (var candidate in new[] { id, "Africa/Cairo" })
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            try { return TimeZoneInfo.FindSystemTimeZoneById(candidate!); }
+            catch { /* fall through to the fixed offset */ }
+        }
+        return TimeZoneInfo.CreateCustomTimeZone("ClinicFixed", TimeSpan.FromHours(2), "Clinic (UTC+2)", "Clinic (UTC+2)");
+    }
+
+    private static readonly string[] ArDays =
+        { "الأحد", "الاتنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت" };
+
+    private static readonly string[] ArMonths =
+        { "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر" };
+
+    private static readonly string[] EnDays =
+        { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+
+    private static readonly string[] EnMonths =
+        { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+
+    // "الأربعاء 23 ديسمبر، 12:00 م" / "Wednesday 23 December, 12:00 PM"
+    public static string WhenLabel(DateTime startsAt, bool ar)
+    {
+        var utc = startsAt.Kind == DateTimeKind.Utc
+            ? startsAt
+            : DateTime.SpecifyKind(startsAt, DateTimeKind.Utc);
+        var t = TimeZoneInfo.ConvertTimeFromUtc(utc, ClinicTimeZone);
+        var h12 = t.Hour % 12;
+        if (h12 == 0) h12 = 12;
+        var mins = t.Minute.ToString("00");
+        return ar
+            ? $"{ArDays[(int)t.DayOfWeek]} {t.Day} {ArMonths[t.Month - 1]}، {h12}:{mins} {(t.Hour < 12 ? "ص" : "م")}"
+            : $"{EnDays[(int)t.DayOfWeek]} {t.Day} {EnMonths[t.Month - 1]}, {h12}:{mins} {(t.Hour < 12 ? "AM" : "PM")}";
+    }
+
+    // A slot as a customer needs to read it: what it is, and when it is.
+    public static string SlotLine(Slot slot, bool ar) => $"{SlotLabel(slot, ar)} — {WhenLabel(slot.StartsAt, ar)}";
+
     public static string ListSlotsReply(Tenant tenant, List<Slot> freeSlots, bool ar)
     {
         if (freeSlots.Count == 0)
             return ar
                 ? "للأسف مفيش مواعيد فاضية دلوقتي. سيب رقمك وهنكلمك أول ما يتفتح ميعاد."
                 : "Sorry, no free slots right now. Leave your number and we will call you once one opens up.";
-        var lines = freeSlots.Select((s, i) => $"{i + 1}. {SlotLabel(s, ar)}");
+        // Numbered in time order: the customer replies with the number, so the order
+        // shown must be the order the pick index resolves against.
+        var ordered = freeSlots.OrderBy(s => s.StartsAt).ToList();
+        var lines = ordered.Select((s, i) => $"{i + 1}. {SlotLine(s, ar)}");
         var header = ar ? "المواعيد المتاحة:" : "Available slots:";
         var footer = ar ? "ابعت رقم الميعاد اللي يناسبك." : "Send the number of the slot that suits you.";
         return header + "\n" + string.Join("\n", lines) + "\n" + footer;
@@ -72,8 +122,8 @@ public static class AgentBrain
 
     public static string BookingConfirmedReply(Tenant tenant, Slot slot, string name, bool ar) =>
         ar
-            ? $"اتأكد الحجز يا {name}! ميعادك: {SlotLabel(slot, true)}. نستناك."
-            : $"Booked, {name}! Your slot: {SlotLabel(slot, false)}. See you then.";
+            ? $"اتأكد الحجز يا {name}! ميعادك: {SlotLine(slot, true)}. نستناك."
+            : $"Booked, {name}! Your slot: {SlotLine(slot, false)}. See you then.";
 
     private static readonly Regex WhenRe = new(
         @"(امتى|إمتى|ايمتى|فين ميعادي|ميعادي امتى|معادي|وقت الحجز|الحجز امتى|when is|what time is|my appointment|my booking)",
@@ -193,10 +243,9 @@ public static class AgentBrain
 
     public static string MyBookingReply(Tenant tenant, Slot slot, string name, bool ar)
     {
-        var when = slot.StartsAt.ToString("dddd d MMMM, h:mm tt");
         return ar
-            ? $"ميعادك يا {name}: {SlotLabel(slot, true)} — {when} في {tenant.Name}. لو محتاج تغيّره قولي."
-            : $"Your appointment at {tenant.Name} is {SlotLabel(slot, false)} — {when}. Tell me if you need to change it.";
+            ? $"ميعادك يا {name}: {SlotLine(slot, true)} في {tenant.Name}. لو محتاج تغيّره قولي."
+            : $"Your appointment at {tenant.Name} is {SlotLine(slot, false)}. Tell me if you need to change it.";
     }
 
     public static string SlotTakenReply(bool ar) =>

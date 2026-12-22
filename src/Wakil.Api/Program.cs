@@ -6,6 +6,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Wakil.Application.Services;
 using Wakil.Application.Features.Auth;
 using Wakil.Application.Features.Dashboard;
 using Wakil.Application.Features.Files;
@@ -36,6 +37,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+// The clinic's clock: customer-facing messages print slot times in clinic wall-clock time.
+AgentBrain.ClinicTimeZone = AgentBrain.ResolveClinicTimeZone(app.Configuration["Clinic:TimeZone"]);
 
 using (var scope = app.Services.CreateScope())
 {
