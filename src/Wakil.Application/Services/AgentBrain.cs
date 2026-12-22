@@ -212,6 +212,17 @@ public static class AgentBrain
             : $"Welcome to {tenant.Name}! I'm the smart assistant. Ask me anything, or tell me if you'd like to book a slot.";
     }
 
+    // A customer replying with a phone number: 8-15 digits and nothing but phone punctuation.
+    public static bool LooksLikePhone(string text)
+    {
+        var digits = text.Count(char.IsDigit);
+        if (digits < 8 || digits > 15) return false;
+        return text.All(c => char.IsDigit(c) || char.IsWhiteSpace(c) || c is '+' or '-' or '(' or ')');
+    }
+
+    public static string PhoneSavedReply(bool ar) =>
+        ar ? "تم، سجلت رقمك والفريق هيتواصل معاك." : "Saved your number, the team will call you back.";
+
     public static string FallbackReply(bool ar) =>
         ar
             ? "معلش، مش لاقي إجابة أكيدة عن ده في معلوماتي. هحوّل سؤالك للفريق وهيردوا عليك قريب."

@@ -58,14 +58,16 @@ public class SendCustomerMessageHandler : IRequestHandler<SendCustomerMessageCom
     private readonly IConversationRepository _conversations;
     private readonly IUnitOfWork _uow;
     private readonly AgentConversation _agent;
+    private readonly IHandoffNotifier _notifier;
 
     public SendCustomerMessageHandler(ITenantRepository tenants, IConversationRepository conversations,
-        IUnitOfWork uow, AgentConversation agent)
+        IUnitOfWork uow, AgentConversation agent, IHandoffNotifier notifier)
     {
         _tenants = tenants;
         _conversations = conversations;
         _uow = uow;
         _agent = agent;
+        _notifier = notifier;
     }
 
     public async Task<ChatReply?> Handle(SendCustomerMessageCommand cmd, CancellationToken ct)
@@ -91,6 +93,11 @@ public class SendCustomerMessageHandler : IRequestHandler<SendCustomerMessageCom
 
         _conversations.AddMessage(new Message { ConversationId = conv.Id, FromCustomer = false, Text = reply });
         await _uow.SaveChangesAsync(ct);
+
+        // The customer already has the handoff sentence; tell the business after, never before.
+        if (conv.NeedsAnswer && conv.HandedOffQuestion == cmd.Text.Trim())
+            await _notifier.NotifyAsync(tenant, conv, conv.HandedOffQuestion!, ct);
+
         return new ChatReply(conv.Id, reply);
     }
 }

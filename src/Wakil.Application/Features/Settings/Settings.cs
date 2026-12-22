@@ -7,7 +7,8 @@ namespace Wakil.Application.Features.Settings;
 // instead of silently breaking every answer afterwards.
 public record UpdateSettingsResult(bool Saved, bool KeyChecked, bool KeyOk, string? Error);
 
-public record UpdateSettingsCommand(Guid TenantId, string? GeminiKey, string? WelcomeMessage)
+public record UpdateSettingsCommand(Guid TenantId, string? GeminiKey, string? WelcomeMessage,
+    string? NotificationWhatsAppNumber = null)
     : IRequest<UpdateSettingsResult>;
 
 public class UpdateSettingsHandler : IRequestHandler<UpdateSettingsCommand, UpdateSettingsResult>
@@ -36,6 +37,8 @@ public class UpdateSettingsHandler : IRequestHandler<UpdateSettingsCommand, Upda
         }
         tenant.GeminiKey = newKey;
         tenant.WelcomeMessage = string.IsNullOrWhiteSpace(cmd.WelcomeMessage) ? null : cmd.WelcomeMessage.Trim();
+        tenant.NotificationWhatsAppNumber = string.IsNullOrWhiteSpace(cmd.NotificationWhatsAppNumber)
+            ? null : cmd.NotificationWhatsAppNumber.Trim();
 
         var keyChecked = false;
         var keyOk = false;
@@ -56,7 +59,8 @@ public class UpdateSettingsHandler : IRequestHandler<UpdateSettingsCommand, Upda
 }
 
 public record TenantSettingsDto(string Name, string Slug, string Type, string Email,
-    bool HasGeminiKey, string? WelcomeMessage, string? GeminiLastError, DateTime? GeminiLastErrorAt);
+    bool HasGeminiKey, string? WelcomeMessage, string? GeminiLastError, DateTime? GeminiLastErrorAt,
+    string? NotificationWhatsAppNumber);
 
 public record GetSettingsQuery(Guid TenantId) : IRequest<TenantSettingsDto?>;
 
@@ -70,6 +74,6 @@ public class GetSettingsHandler : IRequestHandler<GetSettingsQuery, TenantSettin
         var t = await _tenants.ById(q.TenantId, ct);
         return t is null ? null : new TenantSettingsDto(
             t.Name, t.Slug, t.Type.ToString().ToLower(), t.Email, t.GeminiKey != null, t.WelcomeMessage,
-            t.GeminiLastError, t.GeminiLastErrorAt);
+            t.GeminiLastError, t.GeminiLastErrorAt, t.NotificationWhatsAppNumber);
     }
 }

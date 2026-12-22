@@ -41,9 +41,11 @@ export class ApiService {
   listBookings() { return firstValueFrom(this.http.get<any[]>('/api/bookings')); }
 
   getSettings() { return firstValueFrom(this.http.get<any>('/api/settings')); }
-  saveSettings(geminiKey: string, welcomeMessage: string) {
-    return firstValueFrom(this.http.put('/api/settings', { geminiKey, welcomeMessage }));
+  saveSettings(geminiKey: string, welcomeMessage: string, notificationWhatsAppNumber?: string) {
+    return firstValueFrom(this.http.put('/api/settings', { geminiKey, welcomeMessage, notificationWhatsAppNumber }));
   }
+  pushKey() { return firstValueFrom(this.http.get<any>('/api/push/key')); }
+  pushSubscribe(sub: any) { return firstValueFrom(this.http.post('/api/push/subscribe', sub)); }
 
   getPublicBusiness(slug: string) { return firstValueFrom(this.http.get<any>(`/api/public/${slug}`)); }
   sendChat(slug: string, conversationId: string | null, text: string) {

@@ -42,6 +42,15 @@ public class AgentConversation
         var freeSlots = await _slots.FreeForTenant(tenant.Id, ct);
         var trimmed = text.Trim();
 
+        // A phone number the customer sends us is kept on the conversation, so the clinic
+        // can call back when the agent had to hand the question over.
+        if (AgentBrain.LooksLikePhone(trimmed) && string.IsNullOrWhiteSpace(conv.CustomerPhone))
+        {
+            conv.CustomerPhone = new string(trimmed.Where(char.IsDigit).ToArray());
+            if (conv.PendingSlotId is null)
+                return AgentBrain.PhoneSavedReply(useAr);
+        }
+
         // 1. Awaiting a name to finish a booking?
         if (conv.PendingSlotId is { } psid)
         {
@@ -127,7 +136,7 @@ public class AgentConversation
         var chunks = await _documents.ChunksForTenant(tenant.Id, ct);
         var hits = Retrieval.Search(trimmed, chunks);
         if (hits.Count == 0)
-            return AgentBrain.FallbackReply(useAr);
+            return Handoff(conv, trimmed, useAr);
 
         _log.LogInformation("[agent] q=\"{Question}\" chunks={Chunks} hits={Hits} top={Top}",
             trimmed.Length > 120 ? trimmed[..120] : trimmed, chunks.Count, hits.Count,
@@ -139,7 +148,7 @@ public class AgentConversation
             // No model, no natural answer. Never send the customer a dumped document.
             tenant.GeminiLastError = "No Gemini key is set for this business";
             tenant.GeminiLastErrorAt = DateTime.UtcNow;
-            return AgentBrain.FallbackReply(useAr);
+            return Handoff(conv, trimmed, useAr);
         }
 
         var context = string.Join("\n---\n", hits.Select(h => h.chunk.Text));
@@ -172,6 +181,16 @@ public class AgentConversation
         tenant.GeminiLastError = result.Error ?? "Gemini call failed";
         tenant.GeminiLastErrorAt = DateTime.UtcNow;
         _log.LogWarning("[agent] model failed, handing off: {Error}", tenant.GeminiLastError);
-        return AgentBrain.FallbackReply(useAr);
+        return Handoff(conv, trimmed, useAr);
+    }
+
+    // The agent could not answer: flag the conversation for the clinic and answer the
+    // customer with the handoff line. Never the raw document text.
+    private static string Handoff(Conversation conv, string question, bool ar)
+    {
+        conv.NeedsAnswer = true;
+        conv.HandedOffQuestion = question.Length > 500 ? question[..500] : question;
+        conv.HandedOffAt = DateTime.UtcNow;
+        return AgentBrain.FallbackReply(ar);
     }
 }

@@ -24,6 +24,9 @@ public class Tenant
     public string? GeminiLastError { get; set; }
     public DateTime? GeminiLastErrorAt { get; set; }
 
+    // Where handoffs are announced: a WhatsApp number the owner sets.
+    public string? NotificationWhatsAppNumber { get; set; }
+
     // WhatsApp channel (each business connects its own Kapso project / number).
     public string? WhatsAppPhoneNumberId { get; set; }
     public string? WhatsAppApiKey { get; set; }

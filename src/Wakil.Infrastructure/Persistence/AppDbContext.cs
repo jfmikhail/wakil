@@ -17,6 +17,8 @@ public class AppDbContext : DbContext, IUnitOfWork
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Service> Services => Set<Service>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<AppKv> AppKv => Set<AppKv>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -29,5 +31,7 @@ public class AppDbContext : DbContext, IUnitOfWork
         b.Entity<Message>().HasIndex(m => m.ConversationId);
         b.Entity<Booking>().HasIndex(x => x.TenantId);
         b.Entity<Service>().HasIndex(x => x.TenantId);
+        b.Entity<PushSubscription>().HasIndex(x => x.TenantId);
+        b.Entity<AppKv>().HasKey(x => x.Key);
     }
 }

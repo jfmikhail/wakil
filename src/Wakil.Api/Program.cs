@@ -50,6 +50,14 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"WhatsAppApiKey\" text NULL");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"GeminiLastError\" text NULL");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"GeminiLastErrorAt\" timestamp with time zone NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Tenants\" ADD COLUMN IF NOT EXISTS \"NotificationWhatsAppNumber\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"NeedsAnswer\" boolean NOT NULL DEFAULT false");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"HandedOffQuestion\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"HandedOffAt\" timestamp with time zone NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"CustomerPhone\" text NULL");
+        db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"PushSubscriptions\" (\"Id\" uuid PRIMARY KEY, \"TenantId\" uuid NOT NULL, \"Endpoint\" text NOT NULL, \"P256dh\" text NOT NULL, \"Auth\" text NOT NULL, \"CreatedAt\" timestamp with time zone NOT NULL DEFAULT now())");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_PushSubscriptions_TenantId\" ON \"PushSubscriptions\" (\"TenantId\")");
+        db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"AppKv\" (\"Key\" text PRIMARY KEY, \"Value\" text NOT NULL)");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"Channel\" text NOT NULL DEFAULT 'web'");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Conversations\" ADD COLUMN IF NOT EXISTS \"ExternalContact\" text NULL");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Tenants_WhatsAppPhoneNumberId\" ON \"Tenants\" (\"WhatsAppPhoneNumberId\")");
@@ -59,6 +67,22 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Slots\" ADD COLUMN IF NOT EXISTS \"LabelAr\" text NULL");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Conversations_Tenant_Channel_Contact\" ON \"Conversations\" (\"TenantId\", \"Channel\", \"ExternalContact\")");
     }
+
+    // Web push identity: generated once, kept in AppKv so subscriptions survive restarts.
+    var vapidPub = db.AppKv.FirstOrDefault(x => x.Key == "VapidPublic")?.Value;
+    var vapidPriv = db.AppKv.FirstOrDefault(x => x.Key == "VapidPrivate")?.Value;
+    if (string.IsNullOrWhiteSpace(vapidPub) || string.IsNullOrWhiteSpace(vapidPriv))
+    {
+        var keys = WebPush.VapidHelper.GenerateVapidKeys();
+        vapidPub = keys.PublicKey;
+        vapidPriv = keys.PrivateKey;
+        db.AppKv.Add(new Wakil.Domain.Entities.AppKv { Key = "VapidPublic", Value = vapidPub });
+        db.AppKv.Add(new Wakil.Domain.Entities.AppKv { Key = "VapidPrivate", Value = vapidPriv });
+        db.SaveChanges();
+        Console.WriteLine("[push] generated VAPID keys");
+    }
+    Wakil.Infrastructure.Services.VapidKeys.PublicKey = vapidPub!;
+    Wakil.Infrastructure.Services.VapidKeys.PrivateKey = vapidPriv!;
 
     // Demo wiring: make sure the demo business exists, has bookable slots, and is
     // bound to the Kapso WhatsApp number. Idempotent, safe to run on every start.
@@ -223,6 +247,29 @@ services.MapPost("/", async (AddServiceRequest req, HttpContext ctx, IMediator m
 services.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
     await med.Send(new DeleteServiceCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound());
 
+app.MapGet("/api/push/key", () => Results.Ok(new { publicKey = Wakil.Infrastructure.Services.VapidKeys.PublicKey }));
+
+app.MapPost("/api/push/subscribe", async (HttpContext ctx, AppDbContext db, PushSubscribeRequest req) =>
+{
+    var tenantId = TenantId(ctx)!.Value;
+    if (string.IsNullOrWhiteSpace(req.Endpoint) || string.IsNullOrWhiteSpace(req.P256dh) || string.IsNullOrWhiteSpace(req.Auth))
+        return Results.BadRequest(new { error = "Bad subscription" });
+    var existing = db.PushSubscriptions.FirstOrDefault(s => s.Endpoint == req.Endpoint);
+    if (existing is null)
+        db.PushSubscriptions.Add(new Wakil.Domain.Entities.PushSubscription
+        {
+            TenantId = tenantId, Endpoint = req.Endpoint, P256dh = req.P256dh, Auth = req.Auth
+        });
+    else
+    {
+        existing.TenantId = tenantId;
+        existing.P256dh = req.P256dh;
+        existing.Auth = req.Auth;
+    }
+    await db.SaveChangesAsync();
+    return Results.Ok(new { subscribed = true });
+}).RequireAuthorization();
+
 app.MapGet("/api/conversations", async (HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new ListConversationsQuery(TenantId(ctx)!.Value)))).RequireAuthorization();
 app.MapGet("/api/conversations/{id:guid}/messages", async (Guid id, HttpContext ctx, IMediator med) =>
@@ -237,7 +284,8 @@ app.MapGet("/api/settings", async (HttpContext ctx, IMediator med) =>
 }).RequireAuthorization();
 app.MapPut("/api/settings", async (UpdateSettingsRequest req, HttpContext ctx, IMediator med) =>
 {
-    var result = await med.Send(new UpdateSettingsCommand(TenantId(ctx)!.Value, req.GeminiKey, req.WelcomeMessage));
+    var result = await med.Send(new UpdateSettingsCommand(TenantId(ctx)!.Value, req.GeminiKey, req.WelcomeMessage,
+        req.NotificationWhatsAppNumber));
     return result.Saved ? Results.Ok(result) : Results.NotFound();
 }).RequireAuthorization();
 
@@ -346,6 +394,8 @@ static async Task SignIn(HttpContext ctx, Guid tenantId)
 public record RegisterRequest(string BusinessName, string Type, string Email, string Password);
 public record LoginRequest(string Email, string Password);
 public record AddSlotRequest(DateTime StartsAt, string Label, string? LabelEn, string? LabelAr);
-public record UpdateSettingsRequest(string? GeminiKey, string? WelcomeMessage);
+public record UpdateSettingsRequest(string? GeminiKey, string? WelcomeMessage,
+    string? NotificationWhatsAppNumber);
+public record PushSubscribeRequest(string Endpoint, string P256dh, string Auth);
 public record ChatRequest(Guid? ConversationId, string Text);
 public record AddServiceRequest(string NameEn, string NameAr, decimal PriceEgp);

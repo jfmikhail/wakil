@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IGeminiClient, GeminiClient>();
         services.AddSingleton<IWhatsAppSender, KapsoWhatsAppSender>();
+        services.AddScoped<IHandoffNotifier, HandoffNotifier>();
         services.AddSingleton<IAgentOptions, AgentOptions>();
         services.AddScoped<Wakil.Application.Services.AgentConversation>();
 

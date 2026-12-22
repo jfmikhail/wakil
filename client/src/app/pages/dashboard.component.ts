@@ -84,11 +84,16 @@ import { ApiService } from '../api.service';
 
       <!-- CONVERSATIONS -->
       <section *ngIf="tab === 'conversations'">
-        <p *ngIf="!conversations.length" class="empty">{{ i18n.t('noConversations') }}</p>
-        <div class="row" *ngFor="let c of conversations" (click)="openConv(c)" style="cursor:pointer">
-          <span>💬 {{ c.customerName || i18n.t('customer') }} — {{ c.lastMessage | slice:0:60 }}</span>
+        <label class="hint"><input type="checkbox" [(ngModel)]="onlyNeedsAnswer" /> {{ i18n.t('onlyNeedsAnswer') }}</label>
+        <p *ngIf="!visibleConversations().length" class="empty">{{ i18n.t('noConversations') }}</p>
+        <div class="row" *ngFor="let c of visibleConversations()" (click)="openConv(c)" style="cursor:pointer">
+          <span>💬 {{ c.customerName || i18n.t('visitor') }}
+            <em class="tag booked" *ngIf="c.needsAnswer">{{ i18n.t('needsAnswer') }}</em>
+            <span class="hint" *ngIf="c.customerPhone">📞 {{ c.customerPhone }}</span>
+            — {{ c.lastMessage | slice:0:60 }}</span>
           <span class="hint">{{ c.createdAt | date:'short' }}</span>
         </div>
+        <p class="hint" *ngIf="openConvQuestion">❓ {{ openConvQuestion }}</p>
         <div class="thread" *ngIf="messages.length">
           <div class="msg" *ngFor="let m of messages" [class.from-customer]="m.fromCustomer">{{ m.text }}</div>
         </div>
@@ -113,6 +118,11 @@ import { ApiService } from '../api.service';
         <label class="fld">{{ i18n.t('geminiKey') }}</label>
         <input type="password" autocomplete="off" [(ngModel)]="geminiKey" placeholder="AIza..." />
         <p class="hint">{{ i18n.t('geminiHint') }}</p>
+        <label class="fld">{{ i18n.t('notifWhatsApp') }}</label>
+        <input [(ngModel)]="notifNumber" placeholder="+20 100 000 0000" />
+        <p class="hint">{{ i18n.t('notifHint') }}</p>
+        <button class="btn" (click)="enablePush()">{{ i18n.t('enablePush') }}</button>
+        <span class="hint" *ngIf="pushState">{{ pushState }}</span>
         <label class="fld">{{ i18n.t('welcomeMsg') }}</label>
         <input [(ngModel)]="welcomeMessage" />
         <button class="btn primary" (click)="saveSettings()">{{ i18n.t('save') }}</button>
@@ -161,6 +171,7 @@ export class DashboardComponent implements OnInit {
   settings: any = null;
   keyState: 'none' | 'ok' | 'bad' = 'none'; keyError = '';
   openId = ''; openChunks: any[] = [];
+  onlyNeedsAnswer = false; openConvQuestion = ''; notifNumber = ''; pushState = '';
   uploading = false; fileError = '';
   origin = window.location.origin;
 
@@ -173,6 +184,7 @@ export class DashboardComponent implements OnInit {
       const s = await this.api.getSettings();
       this.settings = s;
       this.welcomeMessage = s.welcomeMessage || '';
+      this.notifNumber = s.notificationWhatsAppNumber || '';
       this.applyKeyState(s);
     } catch {
       this.router.navigate(['/auth']);
@@ -219,7 +231,39 @@ export class DashboardComponent implements OnInit {
 
   async delSlot(s: any) { await this.api.deleteSlot(s.id); await this.loadSlots(); }
 
-  async openConv(c: any) { this.messages = await this.api.getMessages(c.id); }
+  visibleConversations() {
+    return this.onlyNeedsAnswer ? this.conversations.filter((c: any) => c.needsAnswer) : this.conversations;
+  }
+
+  async openConv(c: any) {
+    this.messages = await this.api.getMessages(c.id);
+    this.openConvQuestion = c.handedOffQuestion || '';
+  }
+
+  async enablePush() {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) { this.pushState = this.i18n.t('pushUnsupported'); return; }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { this.pushState = this.i18n.t('pushDenied'); return; }
+      const reg = await navigator.serviceWorker.register('/push-sw.js');
+      const key = (await this.api.pushKey() as any).publicKey as string;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.urlB64ToU8(key) });
+      const j: any = sub.toJSON();
+      await this.api.pushSubscribe({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+      this.pushState = this.i18n.t('pushOn');
+    } catch (e) {
+      this.pushState = this.i18n.t('pushDenied');
+    }
+  }
+
+  urlB64ToU8(base64: string): Uint8Array {
+    const pad = '='.repeat((4 - base64.length % 4) % 4);
+    const b = (base64 + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(b);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
 
   applyKeyState(s: any) {
     if (!s || !s.hasGeminiKey) { this.keyState = 'none'; this.keyError = ''; return; }

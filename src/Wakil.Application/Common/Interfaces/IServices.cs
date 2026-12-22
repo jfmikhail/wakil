@@ -31,6 +31,13 @@ public interface IWhatsAppSender
     Task<bool> SendTextAsync(string phoneNumberId, string apiKey, string to, string text, CancellationToken ct = default);
 }
 
+// Tells the business that a customer question needs a human answer. Never throws:
+// a failed notification must not fail the customer's turn.
+public interface IHandoffNotifier
+{
+    Task NotifyAsync(Tenant tenant, Conversation conv, string question, CancellationToken ct = default);
+}
+
 // Project-wide fallbacks used when a tenant has not connected its own credentials yet.
 public interface IAgentOptions
 {

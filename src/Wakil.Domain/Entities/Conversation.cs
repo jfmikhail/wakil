@@ -14,6 +14,13 @@ public class Conversation
     // WhatsApp sender phone number (digits, no plus) when Channel == "whatsapp".
     public string? ExternalContact { get; set; }
 
+    // The agent could not answer and passed the question to the team: the clinic must
+    // see this conversation in the dashboard, with the question and a way to call back.
+    public bool NeedsAnswer { get; set; }
+    public string? HandedOffQuestion { get; set; }
+    public DateTime? HandedOffAt { get; set; }
+    public string? CustomerPhone { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 

@@ -80,3 +80,29 @@ Example: change_type=ألغى، next_step=رد على الرسالة دي ونح
 The send path is already in place (`KapsoWhatsAppSender`); a template send is a different
 payload (`type: "template"` with `name`, `language` and `components`) on the same endpoint.
 Nothing in the code changes for the in-conversation replies.
+
+---
+
+## Handoff alert to the owner (not submitted yet)
+
+Sent to the number the owner sets in Settings when a customer asks something the agent
+cannot answer. WhatsApp only allows free text inside the 24-hour customer window, so this
+needs an approved **utility** template once a real WABA exists; until then the dashboard
+flag and web push carry it.
+
+Name suggestion: `handoff_needs_answer`
+
+- Language: `ar`
+- Category: Utility
+- Body:
+
+```
+عميل بيسأل سؤال محتاج رد من الفريق.
+السؤال: {{1}}
+رقم العميل: {{2}}
+الاسم: {{3}}
+افتح المحادثة: {{4}}
+```
+
+Parameters: the customer's question, the captured phone number (or "-"), the name (or "زائر"),
+and the conversation link.

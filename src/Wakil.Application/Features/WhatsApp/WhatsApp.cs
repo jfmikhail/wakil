@@ -19,10 +19,13 @@ public class HandleInboundWhatsAppHandler : IRequestHandler<HandleInboundWhatsAp
     private readonly AgentConversation _agent;
     private readonly IWhatsAppSender _sender;
     private readonly IAgentOptions _options;
+    private readonly IHandoffNotifier _notifier;
 
     public HandleInboundWhatsAppHandler(ITenantRepository tenants, IConversationRepository conversations,
-        IUnitOfWork uow, AgentConversation agent, IWhatsAppSender sender, IAgentOptions options)
+        IUnitOfWork uow, AgentConversation agent, IWhatsAppSender sender, IAgentOptions options,
+        IHandoffNotifier notifier)
     {
+        _notifier = notifier;
         _tenants = tenants;
         _conversations = conversations;
         _uow = uow;
@@ -61,6 +64,9 @@ public class HandleInboundWhatsAppHandler : IRequestHandler<HandleInboundWhatsAp
         var apiKey = string.IsNullOrWhiteSpace(tenant.WhatsAppApiKey) ? _options.DefaultWhatsAppApiKey : tenant.WhatsAppApiKey;
         if (!string.IsNullOrWhiteSpace(apiKey))
             await _sender.SendTextAsync(cmd.PhoneNumberId, apiKey!, contact, reply, ct);
+
+        if (conv.NeedsAnswer && conv.HandedOffQuestion == cmd.Text.Trim())
+            await _notifier.NotifyAsync(tenant, conv, conv.HandedOffQuestion!, ct);
 
         return true;
     }

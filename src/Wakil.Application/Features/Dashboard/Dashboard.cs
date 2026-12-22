@@ -3,7 +3,8 @@ using Wakil.Application.Common.Interfaces;
 
 namespace Wakil.Application.Features.Dashboard;
 
-public record ConversationDto(Guid Id, string? CustomerName, DateTime CreatedAt, string LastMessage);
+public record ConversationDto(Guid Id, string? CustomerName, DateTime CreatedAt, string LastMessage,
+    bool NeedsAnswer, string? HandedOffQuestion, string? CustomerPhone);
 
 public record ListConversationsQuery(Guid TenantId) : IRequest<List<ConversationDto>>;
 
@@ -19,7 +20,8 @@ public class ListConversationsHandler : IRequestHandler<ListConversationsQuery, 
         foreach (var c in convs)
         {
             var last = await _conversations.LastMessageText(c.Id, ct);
-            result.Add(new ConversationDto(c.Id, c.CustomerName, c.CreatedAt, last ?? ""));
+            result.Add(new ConversationDto(c.Id, c.CustomerName, c.CreatedAt, last ?? "",
+                c.NeedsAnswer, c.HandedOffQuestion, c.CustomerPhone));
         }
         return result;
     }
