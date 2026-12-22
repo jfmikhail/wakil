@@ -39,6 +39,7 @@ export class ApiService {
   listConversations() { return firstValueFrom(this.http.get<any[]>('/api/conversations')); }
   getMessages(id: string) { return firstValueFrom(this.http.get<any[]>(`/api/conversations/${id}/messages`)); }
   listBookings() { return firstValueFrom(this.http.get<any[]>('/api/bookings')); }
+  deleteBooking(id: string) { return firstValueFrom(this.http.delete(`/api/bookings/${id}`)); }
 
   getSettings() { return firstValueFrom(this.http.get<any>('/api/settings')); }
   saveSettings(geminiKey: string, welcomeMessage: string, notificationWhatsAppNumber?: string) {

@@ -60,7 +60,9 @@ import { ApiService } from '../api.service';
         </div>
         <p *ngIf="!slots.length" class="empty">{{ i18n.t('noSlots') }}</p>
         <div class="row" *ngFor="let s of slots">
-          <span>{{ i18n.lang === 'ar' ? (s.labelAr || s.label) : (s.labelEn || s.label) }} <em class="tag" [class.booked]="s.isBooked">{{ s.isBooked ? i18n.t('booked') : i18n.t('free') }}</em></span>
+          <span>{{ i18n.lang === 'ar' ? (s.labelAr || s.label) : (s.labelEn || s.label) }}
+            <span class="hint">{{ s.startsAt | date:'EEE d MMM, h:mm a' }}</span>
+            <em class="tag" [class.booked]="s.isBooked">{{ s.isBooked ? i18n.t('booked') : i18n.t('free') }}</em></span>
           <button class="ghost" (click)="delSlot(s)">{{ i18n.t('delete') }}</button>
         </div>
       </section>
@@ -86,16 +88,18 @@ import { ApiService } from '../api.service';
       <section *ngIf="tab === 'conversations'">
         <label class="hint"><input type="checkbox" [(ngModel)]="onlyNeedsAnswer" /> {{ i18n.t('onlyNeedsAnswer') }}</label>
         <p *ngIf="!visibleConversations().length" class="empty">{{ i18n.t('noConversations') }}</p>
-        <div class="row" *ngFor="let c of visibleConversations()" (click)="openConv(c)" style="cursor:pointer">
-          <span>💬 {{ c.customerName || i18n.t('visitor') }}
-            <em class="tag booked" *ngIf="c.needsAnswer">{{ i18n.t('needsAnswer') }}</em>
-            <span class="hint" *ngIf="c.customerPhone">📞 {{ c.customerPhone }}</span>
-            — {{ c.lastMessage | slice:0:60 }}</span>
-          <span class="hint">{{ c.createdAt | date:'short' }}</span>
-        </div>
-        <p class="hint" *ngIf="openConvQuestion">❓ {{ openConvQuestion }}</p>
-        <div class="thread" *ngIf="messages.length">
-          <div class="msg" *ngFor="let m of messages" [class.from-customer]="m.fromCustomer">{{ m.text }}</div>
+        <div *ngFor="let c of visibleConversations()">
+          <div class="row" (click)="openConv(c)" style="cursor:pointer">
+            <span>💬 {{ c.customerName || i18n.t('visitor') }}
+              <em class="tag booked" *ngIf="c.needsAnswer">{{ i18n.t('needsAnswer') }}</em>
+              <span class="hint" *ngIf="c.customerPhone">📞 {{ c.customerPhone }}</span>
+              — {{ c.lastMessage | slice:0:60 }}</span>
+            <span class="hint">{{ c.createdAt | date:'short' }}</span>
+          </div>
+          <div class="thread" *ngIf="openConvId === c.id && messages.length">
+            <p class="hint" *ngIf="openConvQuestion">❓ {{ openConvQuestion }}</p>
+            <div class="msg" *ngFor="let m of messages" [class.from-customer]="m.fromCustomer">{{ m.text }}</div>
+          </div>
         </div>
       </section>
 
@@ -103,8 +107,9 @@ import { ApiService } from '../api.service';
       <section *ngIf="tab === 'bookings'">
         <p *ngIf="!bookings.length" class="empty">{{ i18n.t('noBookings') }}</p>
         <div class="row" *ngFor="let b of bookings">
-          <span>✅ {{ b.customerName }}</span>
-          <span>{{ b.slotLabel }}</span>
+          <span>✅ {{ b.customerName }}<span class="hint" *ngIf="b.phone"> · 📞 {{ b.phone }}</span></span>
+          <span>{{ b.slotLabel }} <span class="hint">{{ b.startsAt | date:'EEE d MMM, h:mm a' }}</span></span>
+          <button class="ghost" (click)="delBooking(b)">{{ i18n.t('cancelBooking') }}</button>
         </div>
       </section>
 
@@ -121,6 +126,7 @@ import { ApiService } from '../api.service';
         <label class="fld">{{ i18n.t('notifWhatsApp') }}</label>
         <input [(ngModel)]="notifNumber" placeholder="+20 100 000 0000" />
         <p class="hint">{{ i18n.t('notifHint') }}</p>
+        <p class="hint">📵 {{ i18n.t('whatsappSoon') }}</p>
         <button class="btn" (click)="enablePush()">{{ i18n.t('enablePush') }}</button>
         <span class="hint" *ngIf="pushState">{{ pushState }}</span>
         <label class="fld">{{ i18n.t('welcomeMsg') }}</label>
@@ -171,7 +177,7 @@ export class DashboardComponent implements OnInit {
   settings: any = null;
   keyState: 'none' | 'ok' | 'bad' = 'none'; keyError = '';
   openId = ''; openChunks: any[] = [];
-  onlyNeedsAnswer = false; openConvQuestion = ''; notifNumber = ''; pushState = '';
+  onlyNeedsAnswer = false; openConvQuestion = ''; notifNumber = ''; pushState = ''; openConvId = '';
   uploading = false; fileError = '';
   origin = window.location.origin;
 
@@ -207,6 +213,11 @@ export class DashboardComponent implements OnInit {
   async onFile(e: any) {
     const file = e.target.files[0];
     if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      this.fileError = this.i18n.t('fileTooBig');
+      e.target.value = '';
+      return;
+    }
     this.uploading = true; this.fileError = '';
     try { await this.api.uploadFile(file); await this.loadFiles(); }
     catch (err: any) { this.fileError = err?.error?.error || 'Upload failed'; }
@@ -236,8 +247,16 @@ export class DashboardComponent implements OnInit {
   }
 
   async openConv(c: any) {
+    if (this.openConvId === c.id) { this.openConvId = ''; this.messages = []; return; }
+    this.openConvId = c.id;
     this.messages = await this.api.getMessages(c.id);
     this.openConvQuestion = c.handedOffQuestion || '';
+  }
+
+  async delBooking(b: any) {
+    if (!confirm(this.i18n.t('confirmCancel'))) return;
+    try { await this.api.deleteBooking(b.id); await Promise.all([this.loadBookings(), this.loadSlots()]); }
+    catch { this.fileError = this.i18n.t('cancelFailed'); }
   }
 
   async enablePush() {

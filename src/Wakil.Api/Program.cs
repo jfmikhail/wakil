@@ -218,6 +218,8 @@ files.MapPost("/", async (HttpContext ctx, IMediator med) =>
     var form = await ctx.Request.ReadFormAsync();
     var file = form.Files.GetFile("file");
     if (file is null || file.Length == 0) return Results.BadRequest(new { error = "No file" });
+    if (file.Length > 15 * 1024 * 1024)
+        return Results.BadRequest(new { error = "This file is larger than 15 MB. Split it into smaller PDFs." });
     await using var stream = file.OpenReadStream();
     var result = await med.Send(new UploadDocumentCommand(TenantId(ctx)!.Value, file.FileName, stream));
     return result.Success ? Results.Ok(result) : Results.BadRequest(new { error = result.Error });
@@ -234,7 +236,16 @@ slots.MapGet("/", async (HttpContext ctx, IMediator med) =>
 slots.MapPost("/", async (AddSlotRequest req, HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new AddSlotCommand(TenantId(ctx)!.Value, req.StartsAt, req.Label, req.LabelEn, req.LabelAr))));
 slots.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
-    await med.Send(new DeleteSlotCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound());
+{
+    var r = await med.Send(new DeleteSlotCommand(TenantId(ctx)!.Value, id));
+    return r switch
+    {
+        Wakil.Application.Features.Slots.DeleteSlotResult.Deleted => Results.Ok(),
+        Wakil.Application.Features.Slots.DeleteSlotResult.HasBookings =>
+            Results.Conflict(new { error = "Slot has a booking. Cancel the booking first." }),
+        _ => Results.NotFound()
+    };
+});
 
 var services = app.MapGroup("/api/services").RequireAuthorization();
 services.MapGet("/", async (HttpContext ctx, IMediator med) =>
@@ -276,6 +287,8 @@ app.MapGet("/api/conversations/{id:guid}/messages", async (Guid id, HttpContext 
     Results.Ok(await med.Send(new GetConversationQuery(TenantId(ctx)!.Value, id)))).RequireAuthorization();
 app.MapGet("/api/bookings", async (HttpContext ctx, IMediator med) =>
     Results.Ok(await med.Send(new ListBookingsQuery(TenantId(ctx)!.Value)))).RequireAuthorization();
+app.MapDelete("/api/bookings/{id:guid}", async (Guid id, HttpContext ctx, IMediator med) =>
+    await med.Send(new DeleteBookingCommand(TenantId(ctx)!.Value, id)) ? Results.Ok() : Results.NotFound()).RequireAuthorization();
 
 app.MapGet("/api/settings", async (HttpContext ctx, IMediator med) =>
 {

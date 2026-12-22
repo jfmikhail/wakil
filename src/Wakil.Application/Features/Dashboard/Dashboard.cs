@@ -46,7 +46,7 @@ public class GetConversationHandler : IRequestHandler<GetConversationQuery, List
     }
 }
 
-public record BookingDto(Guid Id, string SlotLabel, DateTime StartsAt, string CustomerName, DateTime CreatedAt);
+public record BookingDto(Guid Id, string SlotLabel, DateTime StartsAt, string CustomerName, string? Phone, DateTime CreatedAt);
 
 public record ListBookingsQuery(Guid TenantId) : IRequest<List<BookingDto>>;
 
@@ -54,11 +54,13 @@ public class ListBookingsHandler : IRequestHandler<ListBookingsQuery, List<Booki
 {
     private readonly IBookingRepository _bookings;
     private readonly ISlotRepository _slots;
+    private readonly IConversationRepository _conversations;
 
-    public ListBookingsHandler(IBookingRepository bookings, ISlotRepository slots)
+    public ListBookingsHandler(IBookingRepository bookings, ISlotRepository slots, IConversationRepository conversations)
     {
         _bookings = bookings;
         _slots = slots;
+        _conversations = conversations;
     }
 
     public async Task<List<BookingDto>> Handle(ListBookingsQuery q, CancellationToken ct)
@@ -66,10 +68,46 @@ public class ListBookingsHandler : IRequestHandler<ListBookingsQuery, List<Booki
         var bookings = await _bookings.List(q.TenantId, 200, ct);
         var slots = (await _slots.ByIds(bookings.Select(b => b.SlotId), ct))
             .ToDictionary(s => s.Id);
-        return bookings.Select(b => new BookingDto(
-            b.Id,
-            slots.TryGetValue(b.SlotId, out var s) ? s.Label : "",
-            slots.TryGetValue(b.SlotId, out var s2) ? s2.StartsAt : b.CreatedAt,
-            b.CustomerName, b.CreatedAt)).ToList();
+        var result = new List<BookingDto>();
+        foreach (var b in bookings)
+        {
+            string? phone = null;
+            if (b.ConversationId is { } cid && await _conversations.ById(q.TenantId, cid, ct) is { } conv)
+                phone = conv.CustomerPhone;
+            result.Add(new BookingDto(
+                b.Id,
+                slots.TryGetValue(b.SlotId, out var s) ? s.Label : "",
+                slots.TryGetValue(b.SlotId, out var s2) ? s2.StartsAt : b.CreatedAt,
+                b.CustomerName, phone, b.CreatedAt));
+        }
+        return result;
+    }
+}
+
+public record DeleteBookingCommand(Guid TenantId, Guid BookingId) : IRequest<bool>;
+
+// Cancelling a booking frees its slot again so someone else can take it.
+public class DeleteBookingHandler : IRequestHandler<DeleteBookingCommand, bool>
+{
+    private readonly IBookingRepository _bookings;
+    private readonly ISlotRepository _slots;
+    private readonly IUnitOfWork _uow;
+
+    public DeleteBookingHandler(IBookingRepository bookings, ISlotRepository slots, IUnitOfWork uow)
+    {
+        _bookings = bookings;
+        _slots = slots;
+        _uow = uow;
+    }
+
+    public async Task<bool> Handle(DeleteBookingCommand cmd, CancellationToken ct)
+    {
+        var booking = await _bookings.ById(cmd.TenantId, cmd.BookingId, ct);
+        if (booking is null) return false;
+        if (await _slots.ById(cmd.TenantId, booking.SlotId, ct) is { } slot)
+            slot.IsBooked = false;
+        _bookings.Remove(booking);
+        await _uow.SaveChangesAsync(ct);
+        return true;
     }
 }

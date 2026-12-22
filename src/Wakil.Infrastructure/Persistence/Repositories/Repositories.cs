@@ -149,4 +149,9 @@ public class BookingRepository : IBookingRepository
     public Task<Booking?> LatestForConversation(Guid conversationId, CancellationToken ct = default) =>
         _db.Bookings.Where(b => b.ConversationId == conversationId)
             .OrderByDescending(b => b.CreatedAt).FirstOrDefaultAsync(ct);
+
+    public Task<Booking?> ById(Guid tenantId, Guid id, CancellationToken ct = default) =>
+        _db.Bookings.FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId, ct);
+
+    public void Remove(Booking booking) => _db.Bookings.Remove(booking);
 }

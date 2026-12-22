@@ -47,25 +47,32 @@ public class ListSlotsHandler : IRequestHandler<ListSlotsQuery, List<SlotDto>>
             .ToList();
 }
 
-public record DeleteSlotCommand(Guid TenantId, Guid SlotId) : IRequest<bool>;
+public record DeleteSlotCommand(Guid TenantId, Guid SlotId) : IRequest<DeleteSlotResult>;
 
-public class DeleteSlotHandler : IRequestHandler<DeleteSlotCommand, bool>
+public enum DeleteSlotResult { Deleted, NotFound, HasBookings }
+
+public class DeleteSlotHandler : IRequestHandler<DeleteSlotCommand, DeleteSlotResult>
 {
     private readonly ISlotRepository _slots;
+    private readonly IBookingRepository _bookings;
     private readonly IUnitOfWork _uow;
 
-    public DeleteSlotHandler(ISlotRepository slots, IUnitOfWork uow)
+    public DeleteSlotHandler(ISlotRepository slots, IBookingRepository bookings, IUnitOfWork uow)
     {
         _slots = slots;
+        _bookings = bookings;
         _uow = uow;
     }
 
-    public async Task<bool> Handle(DeleteSlotCommand cmd, CancellationToken ct)
+    public async Task<DeleteSlotResult> Handle(DeleteSlotCommand cmd, CancellationToken ct)
     {
         var slot = await _slots.ById(cmd.TenantId, cmd.SlotId, ct);
-        if (slot is null) return false;
+        if (slot is null) return DeleteSlotResult.NotFound;
+        // A slot someone booked keeps its real time and label: refuse instead of orphaning the booking.
+        var booked = (await _bookings.List(cmd.TenantId, 500, ct)).Any(b => b.SlotId == slot.Id);
+        if (booked) return DeleteSlotResult.HasBookings;
         _slots.Remove(slot);
         await _uow.SaveChangesAsync(ct);
-        return true;
+        return DeleteSlotResult.Deleted;
     }
 }
